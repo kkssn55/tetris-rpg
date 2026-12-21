@@ -1,6 +1,7 @@
 """Install one native playtest and require the live field and a naturally falling puzzle."""
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -45,13 +46,46 @@ def simulator():
             run('xcrun', 'simctl', 'get_app_container', device, APP, 'app')
     print('Installed. Starting app', flush=True)
     print(run('xcrun', 'simctl', 'launch', device, APP, seconds=180).decode(), flush=True)
-    return lambda: run('xcrun', 'simctl', 'io', device, 'screenshot', '--type=png', '-')
+
+    def capture():
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'screen.png'
+            run('xcrun', 'simctl', 'io', device, 'screenshot', '--type=png', str(path))
+            return path.read_bytes()
+    return capture
 
 
 def emulator():
-    run('adb', 'install', str(OUT / 'Starlit-Android.apk'))
+    if os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
+        raise RuntimeError('This check requires a temporary GitHub-hosted Android emulator')
+    if not run('adb', 'get-serialno').strip().startswith(b'emulator-'):
+        raise RuntimeError('Refusing to operate a physical device')
+    result = run('adb', 'install', str(OUT / 'Starlit-Android.apk'))
+    if b'Success' not in result:
+        raise RuntimeError(result.decode())
     print(run('adb', 'shell', 'am', 'start', '-W', '-n', APP+'/.MainActivity').decode(), flush=True)
-    return lambda: run('adb', 'exec-out', 'screencap', '-p')
+
+    def capture():
+        windows = run('adb', 'shell', 'dumpsys', 'window', 'windows').decode()
+        # Only the AOSP home screen on this fresh emulator can be restarted here.
+        # Never suppress a crash or ANR from the game under test.
+        if any(f'{kind}: com.android.launcher3' in windows for kind in ('ANR', 'Application Not Responding')):
+            print('Stopping unresponsive AOSP launcher on the temporary emulator', flush=True)
+            run('adb', 'shell', 'am', 'force-stop', 'com.android.launcher3')
+        return run('adb', 'exec-out', 'screencap', '-p')
+    return capture
+
+
+def skill_button(image):
+    # Locate the enabled wide gold button from the actual screen, including system insets.
+    im = image.convert('RGB').resize((270, round(270 * image.height / image.width)), Image.Resampling.NEAREST)
+    def gold(rgb):
+        return all(abs(a-b) < 10 for a, b in zip(rgb, (255, 189, 87)))
+    rows = [y for y in range(im.height//2, 4*im.height//5)
+            if sum(gold(im.getpixel((x, y))) for x in range(25, 245, 3)) >= 55]
+    if len(rows) < 10:
+        return None
+    return image.width // 2, round((min(rows) + max(rows)) * image.height / (2 * im.height))
 
 
 def landmarks(image):
@@ -73,6 +107,7 @@ def smoke(platform):
     capture = simulator() if platform == 'ios' else emulator()
     end = time.monotonic() + 65
     saw_field = False
+    tapped_at = None
     while time.monotonic() < end:
         time.sleep(1.3)
         shot = capture()
@@ -83,8 +118,17 @@ def smoke(platform):
             (OUT / f'{platform}-field.png').write_bytes(shot)
             saw_field = True
             print('PASS portrait field and health bar', flush=True)
-        elif saw_field and field and puzzle:
+        if platform == 'android' and field and not puzzle and tapped_at is None:
+            button = skill_button(image)
+            if button is not None:
+                (OUT / 'android-armed.png').write_bytes(shot)
+                tapped_at = time.monotonic()
+                run('adb', 'shell', 'input', 'tap', *map(str, button))
+                print('Tapped the active skill at', button, flush=True)
+        if saw_field and field and puzzle:
             (OUT / f'{platform}-puzzle.png').write_bytes(shot)
+            if platform == 'android' and (tapped_at is None or time.monotonic() - tapped_at >= 6):
+                raise RuntimeError('Could not confirm the skill touch before the tutorial assist')
             print('PASS puzzle below visible battle', flush=True)
             return
     (OUT / f'{platform}-last.png').write_bytes(shot)
@@ -92,8 +136,5 @@ def smoke(platform):
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == 'boot-ios':
-        run('xcrun', 'simctl', 'boot', phone_id(), seconds=180)
-        sys.exit()
     assert sys.argv[1] in ('ios', 'android')
     smoke(sys.argv[1])

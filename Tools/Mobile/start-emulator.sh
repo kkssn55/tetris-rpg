@@ -19,13 +19,17 @@ sdkmanager --install "emulator" "$image" > "$RUNNER_TEMP/install-sdk.log" || {
 echo no | avdmanager create avd --name starlit --package "$image" --device pixel_6 \
     --path "$ANDROID_AVD_HOME/starlit.avd"
 test -s "$ANDROID_AVD_HOME/starlit.avd/config.ini"
+# Retain the portrait aspect ratio at a lighter resolution for CPU rendering on CI.
+config="$ANDROID_AVD_HOME/starlit.avd/config.ini"
+sed -i -E '/^hw\.lcd\.(width|height|density)[[:space:]]*=/d' "$config"
+printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=280\n' >> "$config"
 # New cmdline-tools and the emulator can default to different AVD index paths.
 printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/starlit.avd" \
     > "$ANDROID_AVD_HOME/starlit.ini"
 emulator -list-avds | grep -Fx starlit
 adb start-server
 emulator -avd starlit -no-window -no-snapshot -no-boot-anim -noaudio -gpu swiftshader \
-    -no-metrics -cores 2 -memory 2048 > "$RUNNER_TEMP/android-emulator.log" 2>&1 &
+    -no-metrics -cores 3 -memory 3072 > "$RUNNER_TEMP/android-emulator.log" 2>&1 &
 emulator_pid=$!
 trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
 deadline=$((SECONDS+300))
@@ -37,5 +41,9 @@ until [[ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d 
     sleep 2
 done
 adb shell wm dismiss-keyguard
-adb shell input keyevent 82
+adb shell wm size
+# Let the Android launcher finish its first boot before switching activities.
+if ! timeout 35 adb shell am wait-for-broadcast-idle; then
+    echo 'Launcher is still busy. Checking the foreground game directly.'
+fi
 python3 Tools/Mobile/smoke.py android

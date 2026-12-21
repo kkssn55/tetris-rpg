@@ -33,5 +33,6 @@ jobs:
           python Tools/Art/make_atlas.py --check
           python Tools/check_project.py
           python Tools/visual_check.py --skip-build
+          python Tools/Mobile/test_screens.py
           bash -n Tools/Apple/check_ios.sh
           python Tools/Apple/test_preflight.py
