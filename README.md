@@ -16,6 +16,18 @@
 
 미리보기는 게임의 C# 규칙과 그리기 코드를 .NET WebAssembly로 컴파일했습니다. HTML 하나에 실행 파일, 설정, 한글 글리프, 그림, .NET 런타임 고지가 들어 있습니다. 서버 계정, 결제, 외부 CDN이 필요 없습니다. Unity의 입력 어댑터와 네이티브 빌드는 별도로 검증해야 합니다.
 
+### GitHub에서 APK와 iOS 앱 받기
+
+[모바일 빌드 목록](https://github.com/kkssn55/tetris-rpg/actions/workflows/mobile-playtest.yml)에서 성공한 실행을 열고 아래의 **Artifacts**를 확인하세요. GitHub는 파일을 5일간 보관합니다. 만료되면 저장소 쓰기 권한이 있는 사람이 **Run workflow**로 다시 만들 수 있습니다. [실행 화면과 설치 방법](docs/MOBILE_BUILDS.md)도 확인할 수 있습니다.
+
+| 환경 | 내려받을 항목 | 실행 방법 |
+| --- | --- | --- |
+| Android 8 이상 ARM64 | `Starlit-Android` | ZIP을 풀고 안에 있는 APK를 설치 |
+| Apple Silicon Mac | `Starlit-iOS-Simulator` | Xcode 27.2로 빌드한 앱을 [iOS Simulator에 설치](docs/MOBILE_BUILDS.md#ios-시뮬레이터-설치) |
+| iPhone·iPad 기기용 컴파일 확인 | `Starlit-iOS-Unsigned` | 미서명 앱이므로 실제 기기에 설치하거나 TestFlight에 올릴 수 없음 |
+
+공개 저장소의 무료 표준 러너에서 Unity 프로젝트의 공통 C# 코드와 자산을 .NET 10으로 직접 빌드합니다. 테스트 앱의 Android·iOS 입력과 출력은 플랫폼별로 구현했습니다. Unity 6의 씬과 IL2CPP를 쓰는 배포본은 아래 Unity 빌드 절차를 따릅니다.
+
 ### 첫 원정
 
 1. 솔비가 공격하면 적이 쓰러지고 T가 나옵니다. 직접 누르거나 자동으로 모일 때까지 기다리세요. 일반 전투에서는 게이지가 가득 차도 계속 싸웁니다.
@@ -68,6 +80,10 @@
 
 이 프로젝트의 배포 준비 기준은 **Xcode 27 이상과 iPhoneOS SDK 27 이상**입니다. Xcode 27의 호스트는 macOS Tahoe 26.6 이상입니다. 더 높은 버전은 [Apple 지원표](https://developer.apple.com/support/xcode/)에서 해당 호스트 조건을 확인하세요. 기기 배포 대상은 iOS/iPadOS 16.0 이상입니다. 빌드 SDK 버전과 설치 가능한 최소 OS 버전은 별개입니다.
 
+**본인 기기에서 무료로 확인할 경우** 아래 1~5단계까지 로컬 Unity 프로젝트를 내보냅니다. Xcode에 본인의 Apple 계정으로 로그인한 뒤 **Personal Team**과 **Automatically manage signing**을 선택하세요. USB로 연결한 iPhone에서 개발자 모드를 허용하고 Xcode의 실행 대상을 해당 기기로 지정한 뒤 **Product → Run**을 실행합니다. Apple의 [Personal Team 안내](https://developer.apple.com/support/compare-memberships/)에 따르면 프로비저닝 프로파일은 7일 후 만료되어 다시 빌드하고 설치해야 합니다. 이 경로는 개인 기기 테스트 전용입니다. Apple 계정이나 인증서를 저장소에 올리지 마세요.
+
+**TestFlight 배포**에는 Apple Developer Program에 등록된 팀과 App Store Connect 권한이 필요합니다. 6~7단계는 해당 권한이 있을 때만 진행합니다.
+
 1. Mac에서 Xcode를 한 번 열어 필요한 구성 요소를 설치합니다. `xcodebuild -version`과 `xcrun --sdk iphoneos --show-sdk-version`으로 선택된 개발 도구를 확인합니다.
 2. Unity에서 **File → Build Profiles → iOS → Switch Platform**을 선택합니다. **Player Settings**에서 고유 Bundle ID, Version과 Build, Device SDK, IL2CPP, 세로 방향과 아이콘을 확인합니다.
 3. **Starlit → Build → Export iOS Release**를 실행합니다. 비어 있는 단일 레이어 아이콘 슬롯을 `Assets/Starlit/AppIcon.png`로 채우고 `Builds/iOS/<UTC>/Unity-iPhone.xcodeproj`를 만듭니다.
@@ -76,7 +92,7 @@
 6. 배포 권한이 있는 환경에서 **Unity-iPhone** 스킴과 **Any iOS Device (arm64)**를 선택하고 **Product → Archive**를 실행합니다. Organizer에서 **Validate App**을 거쳐 **Distribute App → App Store Connect → Upload**를 선택합니다.
 7. 처리 완료 후 App Store Connect의 **TestFlight** 탭에서 수출 규정 관련 문항과 테스트 정보를 확인하고 내부 테스트 그룹에 해당 빌드를 추가합니다. 외부 테스트에는 베타 심사가 필요할 수 있습니다.
 
-이 저장소에 포함된 결과는 프로토타입과 내보내기 도구까지입니다. Unity 라이선스와 Mac이 없는 검증 환경에서는 실기 빌드, 서명, 업로드를 실행하지 못했습니다. [Unity 시스템 요구 사항](https://docs.unity3d.com/6000.7/Documentation/Manual/system-requirements.html)과 [TestFlight 안내](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/)도 참고하세요.
+GitHub의 Xcode 27.2 러너에서 컴파일한 것은 위의 .NET 플레이 테스트 앱입니다. 활성화된 Unity Editor가 없어 Unity의 Xcode 프로젝트 생성과 IL2CPP 빌드는 실행하지 못했습니다. 배포 서명과 TestFlight 업로드도 진행하지 않았습니다. [Unity 시스템 요구 사항](https://docs.unity3d.com/6000.7/Documentation/Manual/system-requirements.html)과 [TestFlight 안내](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/)도 참고하세요.
 
 ## 코드와 검증
 
@@ -88,6 +104,7 @@
 | [Runtime](Assets/Starlit/Runtime) | Unity 씬, 안전 영역, 터치·마우스, 오디오 출력 |
 | [Editor](Assets/Starlit/Editor) | 검증과 Android·iOS 로컬 빌드 메뉴 |
 | [Tests](Assets/Starlit/Tests) | 공통 규칙 테스트, Unity 임포트와 씬 테스트 |
+| [Tools/Mobile](Tools/Mobile) | Unity C# 소스를 공유하는 Android·iOS 테스트 앱과 실행 검사 |
 | [Tools](Tools) | 독립 테스트, 시뮬레이션, 아트와 브라우저 미리보기 생성 |
 
 저장소 루트에서 .NET 8 SDK와 Python 3로 다음 검사를 실행할 수 있습니다.

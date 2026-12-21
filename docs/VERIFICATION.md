@@ -1,19 +1,43 @@
 # 검증 기록과 재현 방법
 
-2026-12-21에 Linux 환경에서 [게임 및 미리보기 수정본](https://github.com/kkssn55/tetris-rpg/commit/a518d45e8f3283a61fc8d473f2f7fdc2019137b7)을 검사했습니다. 실행 위치는 저장소 루트입니다.
+2026-12-21에 [모바일 빌드 커밋](https://github.com/kkssn55/tetris-rpg/commit/f9f7fb691951f3e67574c50b52cf1a35db6f5194)을 GitHub에서 새로 복제해 Linux에서 공통 C# 테스트와 시뮬레이션, Unity 참조 컴파일, 아트와 설정을 확인했습니다. 같은 소스로 [단일 HTML](https://github.com/kkssn55/tetris-rpg/commit/1a984de6535e71ff283b7845add29ecbd3ada4b8)을 다시 빌드했습니다. 별도 언급이 없는 명령의 실행 위치는 저장소 루트입니다.
 
 | 검사 | 확인한 범위와 결과 |
 | --- | --- |
 | .NET 8.0.428 | 공통 규칙, 입력, 화면 좌표, 오디오 등 44개 통과 |
 | 실제 전투 시뮬레이션 | 3가지 강화 × 8종의 아이템에서 총 12,312판이 모두 승리 또는 패배로 종료 |
 | 렌더링 | 높이 432, 480, 540, 600마다 21개 상태를 렌더링해 총 84장 생성. 스킬 발동 전후 상단을 12회 픽셀 단위로 비교해 일치 |
-| HTML | Chromium 터치·마우스 두 경로 통과. 터치에서 승리, 마우스에서 패배를 관찰하고 각각 재시작과 크기 변경 확인 |
+| HTML | Chromium 터치·마우스 두 경로 통과. 재빌드 전후로 승패, 재시작과 화면 크기 변경을 확인 |
 | Unity C# 정적 컴파일 | 6000.7.1f1의 실제 참조 라이브러리, Roslyn, .NET Standard 2.1, C# 9로 8개 대상 통과. 경고는 오류로 처리 |
 | Unity 직렬화와 자산 | GUID 43개, 씬과 프로젝트 YAML 12개, JSON·asmdef 9개, 내장 패키지 15개와 스프라이트·글자 영역 223개 검사 통과 |
 | 미리보기 일치 여부 | HTML 안 15개 리소스 압축 해제, 설정·텍스처·영역표 대조, SDK 설정과 프로젝트 XML 파싱 통과 |
 | iOS 사전 검사 | 셸 문법과 모의 명령을 사용한 Xcode·SDK 버전 조합 7개 통과 |
 | Unity Test Runner | 새로 복제한 프로젝트에서 EditMode 실행을 시도했으나 유효한 Editor 라이선스가 없어 시작 단계에서 종료 코드 198. PlayMode도 미실행 |
-| 네이티브 환경 | Android APK/AAB, iOS 내보내기, Xcode 27 컴파일·서명·Archive, 기기 테스트 및 TestFlight 업로드 미실행 |
+| Unity 배포 경로 | Unity IL2CPP Android APK/AAB, Unity의 Xcode 프로젝트 생성과 Archive, 배포 서명 및 TestFlight 업로드 미실행 |
+
+## GitHub Actions의 모바일 플레이 테스트
+
+[빌드와 설치 방법](MOBILE_BUILDS.md)과 [실행 기록](https://github.com/kkssn55/tetris-rpg/actions/runs/50767171160)을 참고하세요. 빌드 커밋은 [f9f7fb6](https://github.com/kkssn55/tetris-rpg/commit/f9f7fb691951f3e67574c50b52cf1a35db6f5194)입니다. 이 앱은 Unity 프로젝트의 C# 전투, 퍼즐, 화면과 데이터를 직접 컴파일합니다. Unity Editor와 IL2CPP에는 별도 테스트가 필요합니다.
+
+| 대상 | 결과 |
+| --- | --- |
+| .NET 10 공유 코드 | 안전 영역 4종, 상단 좌표 기준 입력, 정지, 스킬, 재시작과 소리 검사 통과 |
+| Android 화면 판정 | 공통 렌더러가 생성한 28개 화면으로 충전 상태와 버튼 위치 검사 통과 |
+| Android APK | 테스트 키 서명 v2·v3, API 26 이상 및 대상 36, ARM64·x86_64, ZIP과 네이티브 라이브러리 16 KB 정렬 검사 통과. 인터넷 권한 없음 |
+| Android 15 에뮬레이터 | 720 × 1600에서 설치와 실행, 스킬 터치와 상단 전투 및 하단 퍼즐 표시 확인 |
+| iOS 빌드 | Xcode 27.2, SDK 27.2, 최소 iOS 16.0, ARM64, 세로 방향 확인. 시뮬레이터와 기기용 Mach-O 플랫폼 구분, 기기 앱에 배포 서명과 프로비저닝이 없음을 확인 |
+| [iOS 18.6 시뮬레이터](MOBILE_BUILDS.md#ios-실행-화면) | 별도 Mac에서 같은 ZIP의 SHA-256과 앱 및 라이브러리 11개의 서명을 확인하고 설치. iPhone SE 3세대 750 × 1334에서 필드와 연습 보조에 따른 하단 퍼즐 표시 확인 |
+| 앱에 포함된 데이터 | APK 두 아키텍처와 iOS 앱 두 종류의 `Starlit.Game.dll`에서 밸런스 설정·아틀라스 맵·1,048,576바이트 픽셀 데이터를 Unity 원본과 대조. iOS ZIP의 실행 권한 및 앱 아이콘도 확인 |
+
+이전 빌드에서 시뮬레이터용 라이브러리의 서명이 링크 후 무효화되는 문제를 수정했습니다. 이전 빌드의 iOS 27 시뮬레이터 실행 확인은 실패했습니다. 위 성공 기록은 수정된 Xcode 27.2 빌드를 별도 Mac의 iOS 18.6에서 실행한 결과입니다. iOS 27에서의 재검증과 실제 휴대폰에서의 터치, 소리, 성능 및 배포 인증 점검이 남았습니다.
+
+GitHub에서 받은 바깥 ZIP의 SHA-256을 Actions API의 `digest`와 대조했습니다. 아래는 해당 실행에서 바깥 ZIP을 푼 **안쪽 파일**의 SHA-256입니다. 이후 재빌드하면 임시 서명과 패키징 시각 등에 따라 값이 달라집니다.
+
+```text
+f5b896d8878aa42751ef2808ac97d14dc6b879d5fd82cfa7face1b5ef76f3be3  Starlit-Android.apk
+23e12cc35bea72bd4af6cfb20eb74a67113988feaef6d68168f427907225c117  Starlit-iOS-Simulator.zip
+e6910b0574edbf55a292ac41485a523008604e34eaec7e91ee6289bf245b4b91  Starlit-iOS-Unsigned.zip
+```
 
 ## 공통 C# 테스트
 
