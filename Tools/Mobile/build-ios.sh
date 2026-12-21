@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a Simulator app and a device app independently. No Apple account or signing requests.
+# Build a locally signed Simulator app and an unsigned device app. No Apple account.
 set -euo pipefail
 cd "$(dirname "$0")"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode_27.2.app/Contents/Developer}"
@@ -31,8 +31,16 @@ xcrun vtool -show-build "$app/Starlit" > "$out/$name-build.txt"
 cat "$out/$name-build.txt"
 grep -Eq "platform[[:space:]]+$platform$" "$out/$name-build.txt"
 if [[ "$1" == simulator ]]; then
-    # An ad-hoc seal is local to the simulator. It is not distribution signing.
-    codesign --force --deep --sign - --timestamp=none "$app"
+    # A flat iOS bundle can treat loose runtime libraries as ordinary resources.
+    # Sign every final native binary inside-out after .NET has finished linking.
+    while IFS= read -r -d '' library; do
+        if ! codesign --verify --strict "$library" 2>/dev/null; then
+            echo "Needs simulator signing after linking: $(basename "$library")"
+        fi
+        codesign --force --sign - --timestamp=none "$library"
+        codesign --verify --strict --verbose=2 "$library"
+    done < <(find "$app" -type f -name '*.dylib' -print0)
+    codesign --force --sign - --timestamp=none "$app"
     codesign --verify --deep --strict "$app"
 fi
 ditto -c -k --keepParent "$app" "$out/$name.zip"

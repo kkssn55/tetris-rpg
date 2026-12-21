@@ -87,7 +87,11 @@ def simulator(device):
     with tempfile.TemporaryDirectory() as tmp:
         run('ditto', '-x', '-k', str(OUT / 'Starlit-iOS-Simulator.zip'), tmp)
         bundle = str(Path(tmp) / 'Starlit.app')
+        libraries = sorted(Path(bundle).rglob('*.dylib'))
+        for lib in libraries:
+            run('codesign', '--verify', '--strict', str(lib))
         run('codesign', '--verify', '--deep', '--strict', bundle)
+        print(f'Verified app and {len(libraries)} native libraries', flush=True)
         print('Installing the unpacked simulator app', flush=True)
         try:
             run('xcrun', 'simctl', 'install', device, bundle, seconds=300)
