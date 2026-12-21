@@ -19,18 +19,17 @@ def run(*command, seconds=90):
 
 
 def phone_id():
-    devices = json.loads(run('xcrun', 'simctl', 'list', 'devices', 'available', '-j'))['devices']
+    devices = json.loads(run('xcrun', 'simctl', 'list', 'devices', 'available', '-j', seconds=240))['devices']
     phones = [(runtime, device) for runtime, available in devices.items()
-              if '.iOS-27-' in runtime for device in available if device['name'].startswith('iPhone ')]
+              if '.iOS-18-' in runtime for device in available if device['name'].startswith('iPhone ')]
     if not phones:
-        raise RuntimeError('No iOS 27 Simulator runtime on this runner')
-    runtime, phone = max(phones, key=lambda item: (item[0].endswith('27-2'), item[1]['name'] == 'iPhone 17'))
+        raise RuntimeError('No iOS 18 Simulator runtime on this runner')
+    runtime, phone = max(phones, key=lambda item: (item[0].endswith('18-6'), item[1]['name'] == 'iPhone 16'))
     print('Simulator', runtime, phone['name'], flush=True)
     return phone['udid']
 
 
-def simulator():
-    device = phone_id()
+def simulator(device):
     status = run('xcrun', 'simctl', 'bootstatus', device, '-b', seconds=420)
     print(status.decode()[-320:], flush=True)
     # Exercise the same .app, executable bits and simulator signature that the player downloads.
@@ -44,14 +43,25 @@ def simulator():
         except subprocess.TimeoutExpired:
             # On first boot the installer can finish after the client has timed out.
             run('xcrun', 'simctl', 'get_app_container', device, APP, 'app')
-    print('Installed. Starting app', flush=True)
-    print(run('xcrun', 'simctl', 'launch', device, APP, seconds=180).decode(), flush=True)
-
     def capture():
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'screen.png'
             run('xcrun', 'simctl', 'io', device, 'screenshot', '--type=png', str(path))
             return path.read_bytes()
+
+    print('Installed. Waiting for the screen and launching the game', flush=True)
+    capture()
+    for attempt in range(2):
+        try:
+            print(run('xcrun', 'simctl', 'launch', '--terminate-running-process',
+                      device, APP, seconds=180).decode(), flush=True)
+            break
+        except subprocess.CalledProcessError as exc:
+            if attempt or exc.returncode != 3:
+                raise
+            print('Simulator did not hand back a process handle. Checking readiness.', flush=True)
+            run('xcrun', 'simctl', 'bootstatus', device, seconds=180)
+            run('xcrun', 'simctl', 'get_app_container', device, APP, 'app')
     return capture
 
 
@@ -103,8 +113,7 @@ def landmarks(image):
     return hp > 90 and sunset > 160, drop > 510 and action > 100
 
 
-def smoke(platform):
-    capture = simulator() if platform == 'ios' else emulator()
+def smoke(platform, capture):
     end = time.monotonic() + 65
     saw_field = False
     tapped_at = None
@@ -136,5 +145,14 @@ def smoke(platform):
 
 
 if __name__ == '__main__':
-    assert sys.argv[1] in ('ios', 'android')
-    smoke(sys.argv[1])
+    if sys.argv[1] == 'ios':
+        phone = phone_id()
+        try:
+            smoke('ios', simulator(phone))
+        finally:
+            if os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted':
+                subprocess.run(['xcrun', 'simctl', 'shutdown', phone], timeout=120, check=False)
+    elif sys.argv[1] == 'android':
+        smoke('android', emulator())
+    else:
+        sys.exit('Expected ios or android')
