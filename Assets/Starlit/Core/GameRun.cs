@@ -129,7 +129,7 @@ namespace Starlit.Core
             Puzzle.Dropped -= OnPlacement;
             LastPower = Field.Power(Puzzle.Lines, Puzzle.Multiplier);
             Enter(Phase.Impact);
-            Field.Cast(Equipped, LastPower);
+            Field.Cast(Equipped, LastPower, Puzzle.Lines > 0);
             Casts++;
             if (Casts == 1) Mark(Milestone.FirstCast);
             if (Casts == 2 && Puzzle.Multiplier == Settings.confirmed.tripleMultiplier)

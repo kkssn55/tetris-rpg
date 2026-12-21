@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using Starlit.Core;
 using Starlit.View;
+using Starlit.Tests;
 
 internal static class Capture
 {
@@ -78,6 +79,7 @@ internal static class Capture
         Until(Phase.Puzzle);
         ui.Advance(12.3);
         Save("free");
+        PlayPattern.CompleteBoard(run);
         Until(Phase.Field);
         ui.Advance(.8);
         Save("buff");

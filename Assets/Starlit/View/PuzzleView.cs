@@ -103,6 +103,11 @@ namespace Starlit.View
                 hint = "빈 곳으로 이동하거나 회전";
                 hintColor = Pink;
             }
+            else if (p.Lesson == Lesson.Free && p.Lines == 0 && p.Elapsed < 4)
+            {
+                hint = "한 줄부터 아이템 효과 발동";
+                hintColor = Teal;
+            }
             else if (Recent(Cue.Triple, 1.65))
             {
                 hint = r.tripleRows + "줄 동시 삭제! 공격력 ×" + r.tripleMultiplier;

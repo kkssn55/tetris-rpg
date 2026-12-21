@@ -233,12 +233,17 @@ namespace Starlit.Core
         }
 
         public int Power(int lines, int multiplier)
-            => (c.itemBaseDamage + bonus + lines * c.damagePerRow) * multiplier;
+            => (c.itemBaseDamage + (lines > 0 ? bonus : 0) + lines * c.damagePerRow) * multiplier;
 
-        internal void Cast(Relic relic, int power)
+        internal void Cast(Relic relic, int power, bool hasLine)
         {
             var item = balance.Item(relic);
             emit(Cue.Cast, Target(), power);
+            if (!hasLine)
+            {
+                Hit(Target(), power);
+                return;
+            }
             switch (relic)
             {
                 case Relic.Bloom:

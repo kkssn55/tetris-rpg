@@ -10,6 +10,13 @@ namespace Starlit.Tests
         public static readonly Dictionary<string, Action<Balance>> Cases =
             new Dictionary<string, Action<Balance>>
             {
+                { nameof(ViewportRoundTrips), ViewportRoundTrips },
+                { nameof(AllPortraitHeights), AllPortraitHeights },
+                { nameof(DragAndCancel), DragAndCancel },
+                { nameof(PauseAndReplay), PauseAndReplay },
+                { nameof(ItemCardAndPickupHitBoxes), ItemCardAndPickupHitBoxes },
+                { nameof(TextureRoundTrip), TextureRoundTrip },
+                { nameof(SynthesizedCues), SynthesizedCues },
                 { nameof(ConfirmedContract), ConfirmedContract },
                 { nameof(InvalidCatalogIsRejected), InvalidCatalogIsRejected },
                 { nameof(CannotTunePastTheDeadline), CannotTunePastTheDeadline },
@@ -32,6 +39,7 @@ namespace Starlit.Tests
                 { nameof(HealAndShieldAreDifferent), HealAndShieldAreDifferent },
                 { nameof(FreezeAndPoisonUseFieldTime), FreezeAndPoisonUseFieldTime },
                 { nameof(WindAndStarModifyDifferentResources), WindAndStarModifyDifferentResources },
+                { nameof(EmptyBoardOnlyDealsResidualDamage), EmptyBoardOnlyDealsResidualDamage },
                 { nameof(UpgradeBranches), UpgradeBranches },
                 { nameof(BothEndStatesAndRestart), BothEndStatesAndRestart }
             };
@@ -336,8 +344,8 @@ namespace Starlit.Tests
             Step(area, 1.6);
             Step(chain, 1.6);
             Equal(4, area.Enemies.Count, "spawn cap");
-            area.Cast(Relic.Bloom, 100);
-            chain.Cast(Relic.Arc, 100);
+            area.Cast(Relic.Bloom, 100, true);
+            chain.Cast(Relic.Arc, 100, true);
             foreach (var e in area.Enemies) Equal(900, e.Health, "area damage");
             Equal(900, chain.Enemies[0].Health, "initial lightning");
             Check(chain.Enemies[1].Health > 900 && chain.Enemies[1].Health < chain.Enemies[2].Health, "falloff");
@@ -349,10 +357,10 @@ namespace Starlit.Tests
             var f = Stand(b);
             Step(f, 2.1);
             Check(f.Health < f.MaxHealth, "damage taken");
-            f.Cast(Relic.Dew, 1);
+            f.Cast(Relic.Dew, 1, true);
             Equal(f.MaxHealth, f.Health, "heal cap");
             Equal(0, f.Shield, "no shield");
-            f.Cast(Relic.Shell, 1);
+            f.Cast(Relic.Shell, 1, true);
             int shield = f.Shield;
             Step(f, 0.5);
             Check(f.Shield > 0 && f.Shield < shield, "shield is spent");
@@ -362,8 +370,8 @@ namespace Starlit.Tests
         private static void FreezeAndPoisonUseFieldTime(Balance b)
         {
             var f = Stand(b);
-            f.Cast(Relic.Frost, 1);
-            f.Cast(Relic.Thorn, 1);
+            f.Cast(Relic.Frost, 1, true);
+            f.Cast(Relic.Thorn, 1, true);
             var target = f.Enemies[0];
             int health = target.Health;
             Step(f, 3);
@@ -378,23 +386,41 @@ namespace Starlit.Tests
         private static void WindAndStarModifyDifferentResources(Balance b)
         {
             var f = Stand(b);
-            f.Cast(Relic.Wind, 1);
+            f.Cast(Relic.Wind, 1, true);
             f.Supply();
             f.Collect(0);
             Equal(b.Item(Relic.Wind).amount, f.Charge, "collection boost");
             Equal(0.0, f.Critical, "wind is not critical");
-            f.Cast(Relic.Star, 1);
+            f.Cast(Relic.Star, 1, true);
             var e = f.Enemies[0];
             Step(f, 9.99);
             int hp = e.Health;
             Step(f, 0.02);
             Equal(hp - 1, e.Health, "expired critical is normal");
-            f.Cast(Relic.Star, 1);
+            f.Cast(Relic.Star, 1, true);
             hp = e.Health;
             Step(f, 1);
             Equal(hp - b.Item(Relic.Star).amount, e.Health, "critical damage");
             Step(f, 14);
             Check(f.Wind == 0 && f.Critical == 0, "buff timers expire");
+        }
+
+        private static void EmptyBoardOnlyDealsResidualDamage(Balance b)
+        {
+            foreach (Relic item in Enum.GetValues(typeof(Relic)))
+            {
+                var f = Stand(b);
+                Step(f, 2.1);
+                int hp = f.Health;
+                int targetHp = f.Enemies[0].Health;
+                int secondHp = f.Enemies[1].Health;
+                f.Cast(item, 12, false);
+                Equal(hp, f.Health, "no healing");
+                Equal(targetHp - 12, f.Enemies[0].Health, "residual damage");
+                Equal(secondHp, f.Enemies[1].Health, "no splash or chain");
+                Check(f.Frozen == 0 && f.Shield == 0 && f.Wind == 0 && f.Critical == 0 &&
+                      f.Enemies[0].PoisonLeft == 0, "no free effects");
+            }
         }
 
         private static void UpgradeBranches(Balance b)
@@ -409,7 +435,9 @@ namespace Starlit.Tests
                 Equal(c.heroHealth + (u == Upgrade.Heart ? t.healthBonus : 0), f.MaxHealth, "heart");
                 Equal(c.heroDamage + (u == Upgrade.Blade ? t.attackBonus : 0),
                     f.Boss.MaxHealth - f.Boss.Health, "blade");
-                Equal(c.itemBaseDamage + (u == Upgrade.Lantern ? t.itemBonus : 0), f.Power(0, 1), "lantern");
+                Equal(c.itemBaseDamage, f.Power(0, 1), "empty board");
+                Equal(c.itemBaseDamage + c.damagePerRow + (u == Upgrade.Lantern ? t.itemBonus : 0),
+                    f.Power(1, 1), "lantern");
             }
         }
 
@@ -428,7 +456,12 @@ namespace Starlit.Tests
             Until(run, Phase.Choice);
             run.Choose(Upgrade.Blade);
             run.Equip(Relic.Star);
-            Until(run, Phase.Victory, 300);
+            while (!run.Finished && run.Elapsed < 300)
+            {
+                run.Advance(.2);
+                if (run.State == Phase.Puzzle) PlayPattern.CompleteBoard(run);
+            }
+            Equal(Phase.Victory, run.State, "normal victory");
             Equal(0, run.Field.Boss.Health, "boss slain");
             run.Restart(16);
             Check(!run.Finished && run.Chosen == null && run.Field.Boss == null, "restart from victory");

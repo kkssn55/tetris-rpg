@@ -14,7 +14,7 @@ namespace Starlit.View
             int tone = RelicColors[id];
 
             // Short, item-specific discharges leave the field and damage numbers visible.
-            if (t < 1.1)
+            if (p.Lines > 0 && t < 1.1)
             {
                 if (game.Equipped == Relic.Arc)
                 {
@@ -52,8 +52,8 @@ namespace Starlit.View
             }
             var b = new Box(43, centerY - 34, 184, 68);
             Plate(b, Base, p.Multiplier > 1 ? Gold : tone);
-            c.Sprite(Icons[id], b.X + 11, b.Y + 9);
-            c.Label(b.X + 42, b.Y + 21, settings.Item(game.Equipped).name, tone);
+            c.Sprite(Icons[id], b.X + 11, b.Y + 9, p.Lines == 0 ? Rim : -1);
+            c.Label(b.X + 42, b.Y + 21, p.Lines > 0 ? settings.Item(game.Equipped).name : "잔불", tone);
             c.Right(b.X + b.W - 14, b.Y + 21, "×" + p.Multiplier, Gold, 2);
             c.Center(135, centerY + 14, p.Lines + "줄 삭제  ·  공격력 " + game.LastPower, White);
         }

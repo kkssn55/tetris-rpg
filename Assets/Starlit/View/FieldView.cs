@@ -201,7 +201,7 @@ namespace Starlit.View
 
             string hint;
             if (ui.Preview >= 0) hint = "보스전부터 바꿀 수 있어요";
-            else if (game.State == Phase.Impact) hint = "아이템 발동!";
+            else if (game.State == Phase.Impact) hint = game.Puzzle.Lines > 0 ? "아이템 발동!" : "다음에는 한 줄을 지워요";
             else if (game.CanEquip) hint = "다음 퍼즐의 아이템 선택";
             else if (game.Casts == 1) hint = "다음 퍼즐에서 세 줄에 도전!";
             else if (game.Field.Collected > 0) hint = "T가 가득 차면 퍼즐이 열려요";

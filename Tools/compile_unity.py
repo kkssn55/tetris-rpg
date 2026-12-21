@@ -51,6 +51,12 @@ def main():
     for target in ['UNITY_ANDROID','UNITY_IOS']:
         compile_assembly('Starlit.Runtime.'+target, 'Runtime',
                          [core, view, *player, compiled/'Unity.InputSystem.dll'], [target,'ENABLE_INPUT_SYSTEM'])
+    runtime = compile_assembly('Starlit.Runtime', 'Runtime',
+                               [core, view, *editor, compiled/'Unity.InputSystem.dll'],
+                               ['UNITY_EDITOR','ENABLE_INPUT_SYSTEM'])
+    compile_assembly('Starlit.PlayModeTests', 'Tests/PlayMode', [runtime, *editor, nunit,
+                     compiled/'UnityEngine.TestRunner.dll',compiled/'UnityEditor.TestRunner.dll'],
+                     ['UNITY_EDITOR','UNITY_INCLUDE_TESTS'])
     compile_assembly('Starlit.Tests', 'Tests/Editor', [core, view, *editor, nunit,
                      compiled/'UnityEngine.TestRunner.dll',compiled/'UnityEditor.TestRunner.dll'],
                      ['UNITY_EDITOR','UNITY_INCLUDE_TESTS'])
