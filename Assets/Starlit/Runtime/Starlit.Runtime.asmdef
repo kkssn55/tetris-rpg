@@ -1,0 +1,5 @@
+{
+    "name": "Starlit.Runtime",
+    "rootNamespace": "Starlit.Runtime",
+    "references": ["Starlit.Core", "Starlit.View", "Unity.InputSystem"]
+}

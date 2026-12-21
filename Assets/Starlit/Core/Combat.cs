@@ -6,7 +6,7 @@ namespace Starlit.Core
     public enum Cue
     {
         Shot, Critical, Hit, Hurt, Blocked, Defeated, Collected,
-        BoardOpened, Placed, Cleared, Triple, Cast, Upgrade, Boss, Win, Loss
+        BoardOpened, Placed, Cleared, Triple, Cast, Upgrade, Boss, Win, Loss, Tap
     }
 
     public sealed class Enemy

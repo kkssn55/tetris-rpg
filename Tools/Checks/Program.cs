@@ -12,6 +12,7 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        if (args.Length == 3 && args[0] == "--capture") return Capture.Frames(args[1], int.Parse(args[2]));
         int failed = 0;
         foreach (var test in RulesSpec.Cases)
         {

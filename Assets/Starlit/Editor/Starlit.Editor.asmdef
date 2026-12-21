@@ -1,0 +1,6 @@
+{
+    "name": "Starlit.Editor",
+    "rootNamespace": "Starlit.Build",
+    "references": ["Starlit.Core", "Starlit.View"],
+    "includePlatforms": ["Editor"]
+}
