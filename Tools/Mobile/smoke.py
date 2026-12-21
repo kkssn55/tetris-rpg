@@ -24,9 +24,60 @@ def phone_id():
               if '.iOS-18-' in runtime for device in available if device['name'].startswith('iPhone ')]
     if not phones:
         raise RuntimeError('No iOS 18 Simulator runtime on this runner')
-    runtime, phone = max(phones, key=lambda item: (item[0].endswith('18-6'), item[1]['name'] == 'iPhone 16'))
+    runtime, phone = max(phones, key=lambda item: (
+        item[0].endswith('18-6'), item[1]['name'] == 'iPhone SE (3rd generation)'))
     print('Simulator', runtime, phone['name'], flush=True)
     return phone['udid']
+
+
+def launch_ios(device):
+    # A freshly booted SpringBoard can briefly reject the first open request.
+    # Retry only that case and the "no process handle" failure.
+    for attempt, delay in enumerate((0, 8, 20, 35)):
+        if delay:
+            print(f'Still waiting for the simulator to accept the launch. Retry {attempt}.', flush=True)
+            time.sleep(delay)
+        request = subprocess.run(['xcrun', 'simctl', 'launch', device, APP],
+                                 text=True, capture_output=True, timeout=180)
+        if request.returncode == 0:
+            print(request.stdout.strip(), flush=True)
+            return
+        print(request.stderr.strip(), flush=True)
+        if not any(message in request.stderr for message in ('SBMainWorkspace', 'did not return a process handle')):
+            break
+    request.check_returncode()
+
+
+def ios_failure(device):
+    # Limit CI diagnostics to this app and its own bundle ID on a disposable phone.
+    if os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
+        return
+    try:
+        run('xcrun', 'simctl', 'io', device, 'screenshot', '--type=png', str(OUT / 'ios-failure.png'))
+    except subprocess.SubprocessError:
+        print('No screenshot available', flush=True)
+    reports = Path.home() / 'Library/Logs/DiagnosticReports'
+    for crash in sorted(reports.glob('Starlit-*.ips'))[-2:]:
+        try:
+            report = json.loads(crash.read_text(encoding='utf-8').split('\n', 1)[1])
+            for key in ('exception', 'termination', 'asi'):
+                print(key, str(report.get(key))[:1300], flush=True)
+            threads = report.get('threads', [])
+            if threads:
+                fault = threads[report.get('faultingThread', 0)]
+                print('Stack', [f.get('symbol') for f in fault.get('frames', [])[:14]], flush=True)
+        except (OSError, ValueError, IndexError, TypeError):
+            print('Could not decode crash summary', flush=True)
+    try:
+        messages = run('xcrun', 'simctl', 'spawn', device, 'log', 'show', '--last', '3m',
+                       '--style', 'compact', '--predicate',
+                       f'process == "Starlit" OR eventMessage CONTAINS "{APP}"')
+        lines = messages.decode(errors='replace').splitlines()
+        selected = [s for s in lines if any(needle in s.lower() for needle in
+                    ('starlit[', 'error', 'fail', 'crash', 'terminat', 'watchdog', 'exception'))]
+        print('\n'.join(selected)[-9200:], flush=True)
+    except subprocess.SubprocessError:
+        print('No simulator log available', flush=True)
 
 
 def simulator(device):
@@ -43,25 +94,29 @@ def simulator(device):
         except subprocess.TimeoutExpired:
             # On first boot the installer can finish after the client has timed out.
             run('xcrun', 'simctl', 'get_app_container', device, APP, 'app')
+
     def capture():
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'screen.png'
             run('xcrun', 'simctl', 'io', device, 'screenshot', '--type=png', str(path))
             return path.read_bytes()
 
-    print('Installed. Waiting for the screen and launching the game', flush=True)
-    capture()
-    for attempt in range(2):
-        try:
-            print(run('xcrun', 'simctl', 'launch', '--terminate-running-process',
-                      device, APP, seconds=180).decode(), flush=True)
+    print('Installed. Checking first-boot load before launch', flush=True)
+    run('xcrun', 'simctl', 'get_app_container', device, APP, 'app')
+    # bootstatus can finish while the simulator still runs its first-install migrations.
+    # A cold launch under that load may get killed by the foreground launch watchdog.
+    deadline = time.monotonic() + 360
+    while True:
+        start = time.monotonic()
+        capture()
+        latency = time.monotonic() - start
+        load = os.getloadavg()[0]
+        print(f'Screen response {latency:.1f}s, host load {load:.1f}', flush=True)
+        if (latency < 3.5 and load < 40) or time.monotonic() >= deadline:
             break
-        except subprocess.CalledProcessError as exc:
-            if attempt or exc.returncode != 3:
-                raise
-            print('Simulator did not hand back a process handle. Checking readiness.', flush=True)
-            run('xcrun', 'simctl', 'bootstatus', device, seconds=180)
-            run('xcrun', 'simctl', 'get_app_container', device, APP, 'app')
+        time.sleep(12)
+    print('Launching', APP, flush=True)
+    launch_ios(device)
     return capture
 
 
@@ -149,6 +204,9 @@ if __name__ == '__main__':
         phone = phone_id()
         try:
             smoke('ios', simulator(phone))
+        except Exception:
+            ios_failure(phone)
+            raise
         finally:
             if os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted':
                 subprocess.run(['xcrun', 'simctl', 'shutdown', phone], timeout=120, check=False)

@@ -13,7 +13,11 @@ namespace Starlit.Mobile;
 
 public static class Program
 {
-    public static void Main(string[] args) => UIApplication.Main(args, null, typeof(AppDelegate));
+    public static void Main(string[] args)
+    {
+        Console.WriteLine("Starlit starting UIKit");
+        UIApplication.Main(args, null, typeof(AppDelegate));
+    }
 }
 
 [Register("StarlitAppDelegate")]
@@ -35,6 +39,7 @@ public sealed class GameScene : UIWindowSceneDelegate
             RootViewController = new UIViewController { View = surface }
         };
         Window.MakeKeyAndVisible();
+        Console.WriteLine("Starlit scene ready");
     }
 
     public override void WillResignActive(UIScene scene) => surface?.Suspend();
@@ -60,24 +65,27 @@ internal sealed class GameSurface : UIView
         Opaque = true;
         MultipleTouchEnabled = false;
         BackgroundColor = UIColor.FromRGB(11, 16, 36);
-        foreach (var cue in Enum.GetValues<Cue>())
-        {
-            byte[] wave = MobileGame.Wave(cue);
-            if (wave == null) continue;
-            using var data = NSData.FromArray(wave);
-            var player = AVAudioPlayer.FromData(data);
-            if (player != null) sounds.Add(cue, player);
-        }
-        game.Sound = cue =>
-        {
-            if (!sounds.TryGetValue(cue, out var sound)) return;
-            sound.CurrentTime = 0;
-            sound.Play();
-        };
+        // Keep the first frame independent of audio server startup.
+        game.Sound = Play;
         game.Silence = () => { foreach (var sound in sounds.Values) sound.Stop(); };
         display = CADisplayLink.Create(SetNeedsDisplay);
         display.PreferredFrameRateRange = CAFrameRateRange.Create(30, 60, 60);
         display.AddToRunLoop(NSRunLoop.Main, NSRunLoopMode.Common);
+    }
+
+    private void Play(Cue cue)
+    {
+        if (!sounds.TryGetValue(cue, out var sound))
+        {
+            byte[] wave = MobileGame.Wave(cue);
+            if (wave == null) return;
+            using var data = NSData.FromArray(wave);
+            sound = AVAudioPlayer.FromData(data);
+            if (sound == null) return;
+            sounds.Add(cue, sound);
+        }
+        sound.CurrentTime = 0;
+        sound.Play();
     }
 
     public override void LayoutSubviews()
