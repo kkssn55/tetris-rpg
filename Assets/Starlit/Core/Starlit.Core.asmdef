@@ -1,0 +1,5 @@
+{
+    "name": "Starlit.Core",
+    "rootNamespace": "Starlit.Core",
+    "noEngineReferences": true
+}

@@ -1,0 +1,6 @@
+{
+    "name": "Starlit.View",
+    "rootNamespace": "Starlit.View",
+    "references": ["Starlit.Core"],
+    "noEngineReferences": true
+}
