@@ -22,6 +22,8 @@ namespace Starlit.Core
         public bool Finished => End != EndReason.Running;
         public bool Guided => !Finished && Placed == 0 && Lesson != Lesson.Free;
         public double GuideRemaining => Math.Max(0, guideSeconds - Elapsed);
+        public Placement Latest { get; private set; }
+        public double LastDropAt { get; private set; }
         public bool UsedAssist { get; private set; }
         public event Action<Placement> Dropped;
 
@@ -90,6 +92,8 @@ namespace Starlit.Core
         public bool Drop()
         {
             if (Finished || !Board.TryDrop(Current, Column, out Placement result)) return false;
+            Latest = result;
+            LastDropAt = Elapsed;
             Placed++;
             Lines += result.Lines;
             if (result.Lines == rules.tripleRows) Multiplier = rules.tripleMultiplier;

@@ -167,11 +167,21 @@ namespace Starlit.Core
             return true;
         }
 
-        internal void PreparePuzzle()
+        internal void GatherWave()
         {
-            Charge = 0;
-            if (enemies.Count == 0) Spawn();
+            // The first splash and the first chain must visibly hit a group, even on a perfect run.
+            if (Boss == null)
+                while (enemies.Count < balance.prototype.tutorial.lessonTargets) Spawn();
         }
+
+        internal void MoveIntoFormation(double seconds)
+        {
+            if (Boss != null) return;
+            foreach (var enemy in enemies)
+                enemy.Approach = Math.Min(1, enemy.Approach + seconds / c.fullGaugeSeconds);
+        }
+
+        internal void PreparePuzzle() => Charge = 0;
 
         internal void Tick(double dt)
         {
@@ -250,11 +260,12 @@ namespace Starlit.Core
                     for (int i = enemies.Count - 1; i >= 0; i--) Hit(enemies[i], power);
                     return;
                 case Relic.Arc:
-                    // Snapshot before any kill changes the live list. Each hop has a different target.
+                    // A pair can conduct the final arc back to the first target. A lone enemy cannot.
                     var chain = enemies.ToArray();
-                    for (int i = 0; i < item.jumps && i < chain.Length; i++)
+                    int count = chain.Length == 2 ? chain.Length + 1 : chain.Length;
+                    for (int i = 0; i < item.jumps && i < count; i++)
                     {
-                        Hit(chain[i], power);
+                        Hit(chain[i % chain.Length], power);
                         power = Math.Max(1, (int)Math.Round(power * item.falloff));
                     }
                     return;

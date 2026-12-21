@@ -122,6 +122,7 @@ namespace Starlit.View
                         if (l.Option(i).Contains(x, y)) { Run.Choose((Upgrade)i); return; }
                     break;
                 case Phase.Field:
+                case Phase.Ready:
                     for (int i = 0; i < Run.Settings.confirmed.itemCount; i++)
                     {
                         if (!l.Item(i).Contains(x, y)) continue;

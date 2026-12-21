@@ -200,13 +200,27 @@ namespace Starlit.View
             c.Center(236, top + 20, charge + "/" + capacity, Gold, 2);
 
             string hint;
-            if (ui.Preview >= 0) hint = "보스전부터 바꿀 수 있어요";
+            if (game.State == Phase.Ready)
+            {
+                hint = "T 충전 완료! 퍼즐 시작";
+                int glint = 38 + (int)(game.PhaseTime / settings.prototype.combat.fullGaugeSeconds * 168);
+                c.Star(glint, top + 15, 5, White);
+                c.Star(glint + 4, top + 21, 2, White);
+            }
+            else if (ui.Preview >= 0) hint = "보스전부터 바꿀 수 있어요";
             else if (game.State == Phase.Impact) hint = game.Puzzle.Lines > 0 ? "아이템 발동!" : "다음에는 한 줄을 지워요";
+            else if (game.CanEquip && game.Casts == 2 && game.PhaseTime < 2.5)
+            {
+                var t = settings.prototype.tutorial;
+                hint = game.Chosen == Upgrade.Blade ? "강화 완료  자동공격 +" + t.attackBonus :
+                       game.Chosen == Upgrade.Heart ? "강화 완료  생명력 +" + t.healthBonus :
+                       "강화 완료  아이템 공격력 +" + t.itemBonus;
+            }
             else if (game.CanEquip) hint = "다음 퍼즐의 아이템 선택";
             else if (game.Casts == 1) hint = "다음 퍼즐에서 세 줄에 도전!";
             else if (game.Field.Collected > 0) hint = "T가 가득 차면 퍼즐이 열려요";
             else hint = "자동공격으로 T를 모아요";
-            c.Center(135, top + 45, hint, game.CanEquip ? Teal : White);
+            c.Center(135, top + 45, hint, game.State == Phase.Ready ? Gold : game.CanEquip ? Teal : White);
             Divider(13, top + 59, 244);
             int selected = ui.Preview >= 0 ? ui.Preview : (int)game.Equipped;
             var item = settings.prototype.items[selected];

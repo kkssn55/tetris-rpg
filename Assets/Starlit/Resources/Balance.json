@@ -21,7 +21,7 @@
       "enemyAttackSeconds": 3.4,
       "enemySpawnSeconds": 2.4,
       "maxEnemies": 4,
-      "bossHealth": 540,
+      "bossHealth": 560,
       "bossDamage": 12,
       "bossAttackSeconds": 3.3,
       "bossSpawnSeconds": 7.8,
@@ -30,6 +30,7 @@
       "shotsPerDrop": 5,
       "bossShotsPerDrop": 2,
       "pickupSeconds": 0.65,
+      "fullGaugeSeconds": 0.8,
       "castSeconds": 2.4,
       "itemBaseDamage": 12,
       "damagePerRow": 14
@@ -37,10 +38,11 @@
     "tutorial": {
       "guideDropSeconds": 4,
       "supplySeconds": 22,
+      "lessonTargets": 3,
       "choiceSeconds": 8,
       "attackBonus": 5,
       "healthBonus": 55,
-      "itemBonus": 24
+      "itemBonus": 80
     },
     "puzzle": {
       "opening": "Pair,Corner,Pair,Single,Pair,Corner,Pair,Pair,Single,Corner",
@@ -51,12 +53,12 @@
     "items": [
       { "id": "Bloom", "name": "불비꽃", "description": "모든 적에게 불꽃 피해" },
       { "id": "Arc", "name": "벼락실", "description": "적을 타고 번지는 연쇄 번개", "jumps": 3, "falloff": 0.75 },
-      { "id": "Dew", "name": "이슬잎", "description": "생명력을 즉시 회복", "amount": 28 },
-      { "id": "Shell", "name": "돌껍질", "description": "피해를 먼저 막는 보호막", "amount": 36 },
-      { "id": "Frost", "name": "서릿숨", "description": "모든 적의 이동과 공격 정지", "seconds": 5 },
-      { "id": "Thorn", "name": "가시독", "description": "가장 강한 적에게 지속 피해", "seconds": 7, "amount": 13 },
-      { "id": "Wind", "name": "바람씨", "description": "T 하나당 두 칸씩 충전", "seconds": 13, "amount": 2 },
-      { "id": "Star", "name": "별눈", "description": "자동공격이 모두 치명타", "seconds": 10, "amount": 3 }
+      { "id": "Dew", "name": "이슬잎", "description": "생명력을 즉시 회복", "amount": 20 },
+      { "id": "Shell", "name": "돌껍질", "description": "피해를 먼저 막는 보호막", "amount": 26 },
+      { "id": "Frost", "name": "서릿숨", "description": "모든 적의 이동과 공격 정지", "seconds": 4 },
+      { "id": "Thorn", "name": "가시독", "description": "가장 강한 적에게 지속 피해", "seconds": 6, "amount": 12 },
+      { "id": "Wind", "name": "바람씨", "description": "T 하나당 세 칸씩 충전", "seconds": 10, "amount": 3 },
+      { "id": "Star", "name": "별눈", "description": "자동공격이 모두 치명타", "seconds": 8, "amount": 2 }
     ]
   }
 }

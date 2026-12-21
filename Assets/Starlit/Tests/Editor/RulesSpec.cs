@@ -18,6 +18,10 @@ namespace Starlit.Tests
                 { nameof(TextureRoundTrip), TextureRoundTrip },
                 { nameof(SynthesizedCues), SynthesizedCues },
                 { nameof(ConfirmedContract), ConfirmedContract },
+                { nameof(BoardConservesStones), BoardConservesStones },
+                { nameof(LessonsHaveTargets), LessonsHaveTargets },
+                { nameof(PairedChainCanReturn), PairedChainCanReturn },
+                { nameof(OnboardingAcrossFrameRates), OnboardingAcrossFrameRates },
                 { nameof(InvalidCatalogIsRejected), InvalidCatalogIsRejected },
                 { nameof(CannotTunePastTheDeadline), CannotTunePastTheDeadline },
                 { nameof(CellsAndRotations), CellsAndRotations },
@@ -33,6 +37,7 @@ namespace Starlit.Tests
                 { nameof(FranticOnboarding), FranticOnboarding },
                 { nameof(RescueUnderLethalPressure), RescueUnderLethalPressure },
                 { nameof(ActualTripleDamageAndSingleCast), ActualTripleDamageAndSingleCast },
+                { nameof(FullGaugeIsVisibleBeforeCountdown), FullGaugeIsVisibleBeforeCountdown },
                 { nameof(PuzzleFreezesCombat), PuzzleFreezesCombat },
                 { nameof(RelicSelectionIsGated), RelicSelectionIsGated },
                 { nameof(AreaAndChainHaveDistinctTargets), AreaAndChainHaveDistinctTargets },
@@ -53,6 +58,88 @@ namespace Starlit.Tests
         {
             if (!EqualityComparer<T>.Default.Equals(expected, actual))
                 throw new InvalidOperationException(what + ": expected " + expected + ", got " + actual);
+        }
+
+        private static void BoardConservesStones(Balance b)
+        {
+            var r = b.confirmed;
+            var rng = new Random(572);
+            for (int trial = 0; trial < 2048; trial++)
+            {
+                var cells = new byte[r.columns, r.rows];
+                int before = 0;
+                for (int y = 0; y < r.rows; y++)
+                {
+                    int gap = rng.Next(r.columns);
+                    for (int x = 0; x < r.columns; x++)
+                        if (x != gap && rng.Next(10) < r.rows - y)
+                        {
+                            cells[x, y] = 1;
+                            before++;
+                        }
+                }
+                var grid = new Board(r, cells);
+                var stone = new Piece((Shape)rng.Next(4));
+                int turns = rng.Next(4);
+                for (int i = 0; i < turns; i++) stone = stone.Turn();
+                int column = rng.Next(-1, r.columns + 1);
+                int landing = grid.LandingY(stone, column);
+                bool placed = grid.TryDrop(stone, column, out var result);
+                Equal(landing >= 0, placed, "ghost matches actual placement");
+                int after = 0;
+                for (int y = 0; y < r.rows; y++)
+                {
+                    int count = 0;
+                    for (int x = 0; x < r.columns; x++)
+                    {
+                        if (!placed) Equal((int)cells[x, y], grid[x, y], "rejected move leaves grid intact");
+                        if (grid[x, y] != 0) count++;
+                    }
+                    Check(count < r.columns, "no full rows left");
+                    after += count;
+                }
+                int added = stone.Kind == Shape.Single ? 1 : stone.Kind == Shape.Pair ? 2 : 3;
+                Equal(before + (placed ? added : 0) - result.Lines * r.columns, after, "stone count");
+            }
+        }
+
+        private static void LessonsHaveTargets(Balance b)
+        {
+            var g = new GameRun(b, 7);
+            int hits = 0;
+            g.Feedback += (cue, target, amount) => { if (g.State == Phase.Impact && cue == Cue.Hit) hits++; };
+            for (int i = 0; i < 2; i++)
+            {
+                Until(g, Phase.Puzzle);
+                Check(g.Field.Enemies.Count >= b.prototype.tutorial.lessonTargets, "grouped targets");
+                hits = 0;
+                Until(g, Phase.Impact);
+                Check(hits >= 2, "multiple live targets hit");
+            }
+        }
+
+        private static void PairedChainCanReturn(Balance b)
+        {
+            var single = Stand(b);
+            single.Cast(Relic.Arc, 100, true);
+            Equal(900, single.Enemies[0].Health, "one target takes one strike");
+            var pair = Stand(b);
+            Step(pair, .6);
+            Equal(2, pair.Enemies.Count, "pair");
+            pair.Cast(Relic.Arc, 100, true);
+            Equal(844, pair.Enemies[0].Health, "third hop returns");
+            Equal(925, pair.Enemies[1].Health, "second hop");
+        }
+
+        private static void OnboardingAcrossFrameRates(Balance b)
+        {
+            foreach (double dt in new[] { 1.0/120, 1.0/60, 1.0/30, 1.0/15, .07, .15, 1.3, 4.55, 17.9 })
+            {
+                var run = new GameRun(b, 1);
+                while (!run.Finished && run.Field.Boss == null && run.Elapsed < b.confirmed.onboardingSeconds)
+                    run.Advance(dt);
+                VerifyTimeline(run);
+            }
         }
 
         private static void MustReject(Balance b)
@@ -292,6 +379,21 @@ namespace Starlit.Tests
             Check(!run.Drop(), "late tap rejected");
         }
 
+        private static void FullGaugeIsVisibleBeforeCountdown(Balance b)
+        {
+            var run = new GameRun(b, 17);
+            Until(run, Phase.Ready);
+            Equal(b.prototype.combat.gaugeCapacity, run.Field.Charge, "full gauge");
+            int shots = run.Field.Shots;
+            run.Advance(b.prototype.combat.fullGaugeSeconds / 2);
+            Equal(Phase.Ready, run.State, "hold for feedback");
+            Check(run.Puzzle == null && !run.Drop(), "timer and input inactive");
+            Until(run, Phase.Puzzle);
+            Equal(shots, run.Field.Shots, "no field damage during transition");
+            Equal(0, run.Field.Charge, "spent for one board");
+            Check(run.Puzzle.Remaining > 14.9, "puzzle retains the entire budget");
+        }
+
         private static void PuzzleFreezesCombat(Balance b)
         {
             var run = new GameRun(b, 4);
@@ -380,7 +482,7 @@ namespace Starlit.Tests
             Equal(health - 3 * b.Item(Relic.Thorn).amount, target.Health, "poison ticks");
             Step(f, 6);
             Check(f.Frozen == 0 && target.PoisonLeft == 0 && target.Approach > 0, "effects expire");
-            Equal(health - 7 * b.Item(Relic.Thorn).amount, target.Health, "no extra ticks");
+            Equal(health - (int)b.Item(Relic.Thorn).seconds * b.Item(Relic.Thorn).amount, target.Health, "no extra ticks");
         }
 
         private static void WindAndStarModifyDifferentResources(Balance b)

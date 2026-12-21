@@ -44,6 +44,9 @@ internal static class Capture
         Save("field");
         ui.Advance(2.47);
         Save("pickup");
+        Until(Phase.Ready);
+        ui.Advance(.25);
+        Save("charged");
         Until(Phase.Puzzle);
         ui.Advance(.35);
         Save("opening");

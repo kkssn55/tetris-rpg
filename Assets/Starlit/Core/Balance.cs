@@ -25,12 +25,12 @@ namespace Starlit.Core
                     c.maxEnemies > 0 && c.bossHealth > 0 && c.bossDamage > 0 &&
                     c.bossAttackSeconds > 0 && c.bossSpawnSeconds > 0 && c.bossMinions >= 0 &&
                     c.gaugeCapacity > 0 && c.shotsPerDrop > 0 && c.bossShotsPerDrop > 0 && c.pickupSeconds > 0 &&
-                    c.castSeconds > 0 && c.itemBaseDamage > 0 && c.damagePerRow > 0, "Combat");
+                    c.fullGaugeSeconds > 0 && c.castSeconds > 0 && c.itemBaseDamage > 0 && c.damagePerRow > 0, "Combat");
             Require(t.guideDropSeconds > 0 && t.guideDropSeconds < r.timeLimitSeconds &&
                     t.supplySeconds > c.firstShotSeconds && t.choiceSeconds > 0 &&
-                    t.attackBonus > 0 && t.healthBonus > 0 && t.itemBonus > 0, "Tutorial");
+                    t.lessonTargets > 0 && t.lessonTargets <= c.maxEnemies && t.attackBonus > 0 && t.healthBonus > 0 && t.itemBonus > 0, "Tutorial");
             // Two guaranteed supplies, two full puzzles, two result windows, then an auto-pick.
-            Require(2 * (t.supplySeconds + c.pickupSeconds + r.timeLimitSeconds + c.castSeconds) +
+            Require(2 * (t.supplySeconds + c.pickupSeconds + c.fullGaugeSeconds + r.timeLimitSeconds + c.castSeconds) +
                     t.choiceSeconds + 1 <= r.onboardingSeconds, "Onboarding time budget");
             Require(b.starterRows >= 0 && b.starterRows <= r.rows - Piece.Bar.Height, "Starter rows");
             Require(b.Opening()[0] == Shape.Pair && b.Lesson()[0] == Shape.Bar && b.Bag().Length > 0, "Piece plans");
@@ -95,14 +95,14 @@ namespace Starlit.Core
         public int bossHealth, bossDamage, bossMinions, gaugeCapacity, shotsPerDrop, bossShotsPerDrop;
         public int itemBaseDamage, damagePerRow;
         public float attackSeconds, firstShotSeconds, approachSeconds, enemyAttackSeconds;
-        public float enemySpawnSeconds, bossAttackSeconds, bossSpawnSeconds, pickupSeconds, castSeconds;
+        public float enemySpawnSeconds, bossAttackSeconds, bossSpawnSeconds, pickupSeconds, fullGaugeSeconds, castSeconds;
     }
 
     [Serializable]
     public sealed class TutorialSettings
     {
         public float guideDropSeconds, supplySeconds, choiceSeconds;
-        public int attackBonus, healthBonus, itemBonus;
+        public int attackBonus, healthBonus, itemBonus, lessonTargets;
     }
 
     [Serializable]

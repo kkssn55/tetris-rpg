@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Starlit.Core
 {
-    public enum Phase { Field, Puzzle, Impact, Choice, Victory, Defeat }
+    public enum Phase { Field, Ready, Puzzle, Impact, Choice, Victory, Defeat }
     public enum Milestone
     {
         AutoAttack, FirstPickup, FirstPuzzle, FirstCast, TripleClear, TripleCast,
@@ -37,7 +37,7 @@ namespace Starlit.Core
         public Upgrade? Chosen { get; private set; }
         public bool UsedAutoChoice { get; private set; }
         public bool Finished => State == Phase.Victory || State == Phase.Defeat;
-        public bool CanEquip => State == Phase.Field && Chosen.HasValue;
+        public bool CanEquip => (State == Phase.Field || State == Phase.Ready) && Chosen.HasValue;
         public event Action<Cue, Enemy, int> Feedback;
 
         public GameRun(Balance settings, int seed)
@@ -83,7 +83,7 @@ namespace Starlit.Core
         public bool Collect(int index)
         {
             if (State != Phase.Field || !Field.Collect(index)) return false;
-            if (Field.Charged) OpenPuzzle();
+            if (Field.Charged) Ready();
             return true;
         }
 
@@ -92,6 +92,12 @@ namespace Starlit.Core
             if (!CanEquip || (int)relic < 0 || (int)relic >= Settings.confirmed.itemCount) return false;
             Equipped = relic;
             return true;
+        }
+
+        private void Ready()
+        {
+            Field.GatherWave();
+            Enter(Phase.Ready);
         }
 
         private void OpenPuzzle()
@@ -195,7 +201,11 @@ namespace Starlit.Core
                         if (CheckEnd()) break;
                         if (Field.Boss == null && fieldElapsed >= tuning.tutorial.supplySeconds)
                             Field.Supply();
-                        if (Field.Charged) OpenPuzzle();
+                        if (Field.Charged) Ready();
+                        break;
+                    case Phase.Ready:
+                        Field.MoveIntoFormation(dt);
+                        if (PhaseTime + 1e-9 >= tuning.combat.fullGaugeSeconds) OpenPuzzle();
                         break;
                     case Phase.Puzzle:
                         Puzzle.Advance(dt);

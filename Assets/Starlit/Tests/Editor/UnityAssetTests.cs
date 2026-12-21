@@ -34,7 +34,7 @@ namespace Starlit.Tests
             var view = new GameView(ui, atlas);
             int[] first = (int[])view.Draw().Pixels.Clone();
             Assert.That(first.Length, Is.EqualTo(Viewport.Width * 480));
-            for (int i = 0; i < 600 && ui.Run.State == Phase.Field; i++) ui.Advance(.05);
+            for (int i = 0; i < 600 && ui.Run.State != Phase.Puzzle; i++) ui.Advance(.05);
             Assert.That(ui.Run.State, Is.EqualTo(Phase.Puzzle));
             Assert.That(view.Draw().Pixels, Is.Not.EqualTo(first));
         }

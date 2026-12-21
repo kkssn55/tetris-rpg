@@ -73,6 +73,21 @@ namespace Starlit.View
                 c.Center(originX + piece.Width * cell / 2, grid.Y + cell / 2, "×", White, 2);
             }
 
+            double dropAge = p.Elapsed - p.LastDropAt;
+            if (p.Placed > 0 && dropAge < .22)
+            {
+                var last = p.Latest;
+                int px = grid.X + last.X * cell;
+                int py = lastY - (last.Y + last.Piece.Height) * cell;
+                int glow = (int)(120 * (1 - dropAge / .22));
+                for (int i = 0; i < last.Piece.Width; i++)
+                {
+                    int x = px + i * cell;
+                    int start = grid.Y + (int)((py - grid.Y) * dropAge / .22);
+                    c.Shade(x + 5, start, cell - 10, py - start, Tiles[(int)last.Piece.Kind], glow);
+                    c.Star(x + cell / 2, py, Math.Max(0, glow / 30), White);
+                }
+            }
             foreach (var effect in effects)
             {
                 if (effect.Cue != Cue.Triple && effect.Cue != Cue.Cleared) continue;
