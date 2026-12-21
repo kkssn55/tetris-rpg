@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 from PIL import Image
 
@@ -16,7 +17,7 @@ def run(*command, seconds=90):
     return subprocess.check_output(command, timeout=seconds)
 
 
-def simulator():
+def phone_id():
     devices = json.loads(run('xcrun', 'simctl', 'list', 'devices', 'available', '-j'))['devices']
     phones = [(runtime, device) for runtime, available in devices.items()
               if '.iOS-27-' in runtime for device in available if device['name'].startswith('iPhone ')]
@@ -24,11 +25,26 @@ def simulator():
         raise RuntimeError('No iOS 27 Simulator runtime on this runner')
     runtime, phone = max(phones, key=lambda item: (item[0].endswith('27-2'), item[1]['name'] == 'iPhone 17'))
     print('Simulator', runtime, phone['name'], flush=True)
-    device = phone['udid']
-    run('xcrun', 'simctl', 'bootstatus', device, '-b', seconds=300)
-    bundle = ROOT / 'Tools/Mobile/iOS/bin/Release/net10.0-ios27.2/iossimulator-arm64/Starlit.app'
-    run('xcrun', 'simctl', 'install', device, str(bundle))
-    print(run('xcrun', 'simctl', 'launch', device, APP).decode(), flush=True)
+    return phone['udid']
+
+
+def simulator():
+    device = phone_id()
+    status = run('xcrun', 'simctl', 'bootstatus', device, '-b', seconds=420)
+    print(status.decode()[-320:], flush=True)
+    # Exercise the same .app, executable bits and simulator signature that the player downloads.
+    with tempfile.TemporaryDirectory() as tmp:
+        run('ditto', '-x', '-k', str(OUT / 'Starlit-iOS-Simulator.zip'), tmp)
+        bundle = str(Path(tmp) / 'Starlit.app')
+        run('codesign', '--verify', '--deep', '--strict', bundle)
+        print('Installing the unpacked simulator app', flush=True)
+        try:
+            run('xcrun', 'simctl', 'install', device, bundle, seconds=300)
+        except subprocess.TimeoutExpired:
+            # On first boot the installer can finish after the client has timed out.
+            run('xcrun', 'simctl', 'get_app_container', device, APP, 'app')
+    print('Installed. Starting app', flush=True)
+    print(run('xcrun', 'simctl', 'launch', device, APP, seconds=180).decode(), flush=True)
     return lambda: run('xcrun', 'simctl', 'io', device, 'screenshot', '--type=png', '-')
 
 
@@ -55,7 +71,7 @@ def landmarks(image):
 
 def smoke(platform):
     capture = simulator() if platform == 'ios' else emulator()
-    end = time.monotonic() + 45
+    end = time.monotonic() + 65
     saw_field = False
     while time.monotonic() < end:
         time.sleep(1.3)
@@ -76,5 +92,8 @@ def smoke(platform):
 
 
 if __name__ == '__main__':
+    if sys.argv[1] == 'boot-ios':
+        run('xcrun', 'simctl', 'boot', phone_id(), seconds=180)
+        sys.exit()
     assert sys.argv[1] in ('ios', 'android')
     smoke(sys.argv[1])

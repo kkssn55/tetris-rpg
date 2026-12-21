@@ -3,7 +3,6 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode_27.2.app/Contents/Developer}"
-export MD_APPLE_SDK_ROOT="${DEVELOPER_DIR%/Contents/Developer}"
 out="$PWD/../../Artifacts/Playtest"
 mkdir -p "$out"
 xcodebuild -version
@@ -17,12 +16,14 @@ case "${1:-}" in
   device) rid=ios-arm64; name=Starlit-iOS-Unsigned; platform=IOS ;;
   *) echo 'Usage: build-ios.sh simulator|device' >&2; exit 64 ;;
 esac
+python3 notices.py iOS/Starlit.iOS.csproj "$rid"
 dotnet build iOS/Starlit.iOS.csproj -c Release -r "$rid" \
     -p:EnableCodeSigning=false -p:CodesignRequireProvisioningProfile=false \
     -p:ArchiveOnBuild=false -p:BuildIpa=false
 app="$PWD/iOS/bin/Release/net10.0-ios27.2/$rid/Starlit.app"
 test -x "$app/Starlit"
 test ! -e "$app/embedded.mobileprovision"
+cmp "$app/RuntimeNotices.txt" "$out/../MobileAssets/RuntimeNotices.txt"
 plutil -lint "$app/Info.plist"
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = 'com.example.starlitgrove.playtest'
 xcrun lipo -verify_arch arm64 "$app/Starlit"
