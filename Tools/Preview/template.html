@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0e1324">
+<title>별솔의 등불 · C# 플레이 미리보기</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background-color:#090f20}
+body{margin:0;overscroll-behavior:none;background:radial-gradient(ellipse at 50% 58%,#3a2958,#17182f 53%,#090f20);font-family:system-ui,sans-serif;color:#ffedce}
+main{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);display:grid;place-items:center;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated;transform:scaleY(-1);outline:none;box-shadow:0 0 0 1px #a18fab42,0 0 64px #050b21a0}
+#boot{position:absolute;text-align:center;padding:20px;max-width:300px}
+#boot>img{width:88px;height:88px;border:2px solid #e8b368;border-radius:20px;image-rendering:pixelated}
+h1{font-size:26px;letter-spacing:-1px;margin:16px auto 8px}
+p{color:#c3cae1;margin:0;line-height:1.6}
+</style>
+<main>
+<canvas width="270" height="480" aria-label="별솔의 등불. 퍼즐은 판을 끌어 놓거나 방향키와 스페이스 키로 조작합니다."></canvas>
+<section id="boot"><img alt="" src="data:image/png;base64,ICON_DATA"><h1>별솔의 등불</h1><p>숲을 불러오는 중…</p></section>
+</main>
+<script type="module">
+const pack = RESOURCES_HERE;
+const bootInfo = BOOT_JSON;
+const root = document.querySelector('main'), display = document.querySelector('canvas');
+const context = display.getContext('2d',{alpha:false});
+const out = document.querySelector('#boot');
+const assetUrls = {};
+let api, height, buf, last=0, pointerId=null, audio, audioBuffers = new Map(), state;
+function raw(s){
+ const str=atob(s), bytes=new Uint8Array(str.length);
+ for(let i=0;i<bytes.length;i++)bytes[i]=str.charCodeAt(i);
+ return bytes;
+}
+async function unpack(s) {
+ const stream = new Blob([raw(s)]).stream().pipeThrough(new DecompressionStream('gzip'));
+ return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function load(){
+ const data={};
+ await Promise.all(Object.entries(pack).map(async ([name,zip])=>{
+   const content=await unpack(zip);
+   if(name==='Atlas.rgba'||name==='dotnet.js'){data[name]=content;return;}
+   const type=name.endsWith('.js')?'text/javascript':'application/wasm';
+   const file=name.endsWith('.js')?new TextDecoder().decode(content).replace(/import\.meta\.url/g,'document.baseURI'):content;
+   assetUrls[name]=URL.createObjectURL(new Blob([file],{type}));
+ }));
+ const loader=new TextDecoder().decode(data['dotnet.js']).replace(/import\.meta\.url/g,'document.baseURI');
+ const {dotnet}=await import(URL.createObjectURL(new Blob([loader],{type:'text/javascript'})));
+ bootInfo.cacheBootResources=false;
+ const runtime=await dotnet.withConfig(bootInfo).withResourceLoader((type,name)=>{
+    if(!assetUrls[name]) throw new Error('Unexpected resource '+name);
+    return assetUrls[name];
+ }).create();
+ const exports=await runtime.getAssemblyExports('Grove');
+ api=exports.Play;
+ resize(false);
+ api.Start(GAME_SETTINGS,data['Atlas.rgba'],GAME_MAP,height,Date.now()&0x7fffffff);
+ attachInput();
+ last=performance.now();
+ draw(0);
+ out.hidden=true;
+ requestAnimationFrame(frame);
+}
+function resize(notify=true) {
+ const w=root.clientWidth, h=root.clientHeight;
+ if(!w||!h)return;
+ const design=Math.max(432,Math.min(600,Math.round(h*270/w)));
+ const scale=Math.min(w/270,h/design);
+ display.style.width=Math.round(270*scale)+'px';
+ display.style.height=Math.round(design*scale)+'px';
+ if(height!==design){
+   height=design;
+   display.height=height;
+   buf=context.createImageData(270,height);
+   if(notify&&api)api.Resize(height);
+ }
+}
+function soundInit() {
+ if(!audio && (window.AudioContext||window.webkitAudioContext)){
+    audio=new (window.AudioContext||window.webkitAudioContext)();
+ }
+ if(audio?.state==='suspended')audio.resume();
+}
+function draw(dt){
+ const pixels=api.Frame(dt);
+ buf.data.set(pixels);
+ context.putImageData(buf,0,0);
+ const newState=api.State();
+ if(newState!==state){state=newState;display.dataset.state=state;}
+ const cues=api.Cues();
+ if(!audio||audio.state!=='running')return;
+ for(const key of cues){
+    if(!audioBuffers.has(key)){
+      const bytes=api.Sound(key.charCodeAt(0)-65);
+      if(!bytes.length)continue;
+      const data=new Float32Array(bytes.buffer,bytes.byteOffset,bytes.length/4);
+      const b=audio.createBuffer(1,data.length,22050);
+      b.copyToChannel(data,0);
+      audioBuffers.set(key,b);
+    }
+    const src=audio.createBufferSource();
+    src.buffer=audioBuffers.get(key);src.connect(audio.destination);src.start();
+ }
+}
+function frame(now) {
+ if(!document.hidden && now>last){
+    draw((now-last)/1000);
+    last=now;
+ }
+ requestAnimationFrame(frame);
+}
+function point(evt,kind){
+ const r=display.getBoundingClientRect();
+ const x=Math.floor((evt.clientX-r.left)*270/r.width),y=Math.floor((evt.clientY-r.top)*height/r.height);
+ api.Pointer(kind,x,y);
+}
+function attachInput(){
+ display.addEventListener('contextmenu',evt=>evt.preventDefault());
+ display.addEventListener('pointerdown',evt=>{
+   if(pointerId!==null || evt.button!==0)return;
+   evt.preventDefault();pointerId=evt.pointerId;soundInit();
+   display.setPointerCapture(pointerId);
+   point(evt,0);
+ });
+ display.addEventListener('pointermove',evt=>{if(pointerId===evt.pointerId)point(evt,1);});
+ display.addEventListener('pointerup',evt=>{
+   if(pointerId!==evt.pointerId)return;point(evt,2);pointerId=null;
+ });
+ display.addEventListener('pointercancel',()=>{pointerId=null;api.Pointer(3,0,0);});
+ const commands={'ArrowLeft':0,'ArrowRight':1,'ArrowUp':2,'Space':3,'Escape':4,'KeyR':5};
+ document.addEventListener('keydown',evt=>{
+    if(!(evt.code in commands)||evt.repeat)return;
+    evt.preventDefault();soundInit();api.Action(commands[evt.code]);
+ });
+ document.addEventListener('visibilitychange',()=>{
+    last=performance.now();pointerId=null;
+    if(document.hidden)api.Pointer(4,0,0);
+ });
+ window.addEventListener('resize',()=>resize());
+ new ResizeObserver(()=>resize()).observe(root);
+}
+load().catch(e=>{
+ console.error(String(e),e.stack);
+ out.querySelector('p').textContent='미리보기를 열 수 없습니다. 최신 Chrome, Edge 또는 Safari에서 파일을 열어 주세요.';
+});
+</script>
+<template id="dotnet-licenses"><pre>RUNTIME_NOTICES</pre></template>
+</html>
