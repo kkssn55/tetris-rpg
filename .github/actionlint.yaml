@@ -1,0 +1,5 @@
+# Extend actionlint's label vocabulary until it includes this standard hosted image.
+# https://github.com/actions/runner-images/issues/15397
+self-hosted-runner:
+  labels:
+    - xcode-27

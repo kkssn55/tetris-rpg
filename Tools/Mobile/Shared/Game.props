@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <MobileAssets>$(MSBuildThisFileDirectory)../../../Artifacts/MobileAssets</MobileAssets>
+    <ApplicationId>com.example.starlitgrove.playtest</ApplicationId>
+    <ApplicationTitle>별솔의 등불</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Starlit.Game.csproj" />
+  </ItemGroup>
+</Project>

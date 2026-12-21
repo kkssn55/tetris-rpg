@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <GameRoot>$(MSBuildThisFileDirectory)../../../Assets/Starlit</GameRoot>
+    <MobileAssets>$(MSBuildThisFileDirectory)../../../Artifacts/MobileAssets</MobileAssets>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(GameRoot)/Core/**/*.cs;$(GameRoot)/View/**/*.cs" />
+    <EmbeddedResource Include="$(GameRoot)/Resources/Balance.json" LogicalName="Balance.json" />
+    <EmbeddedResource Include="$(GameRoot)/Resources/AtlasMap.txt" LogicalName="AtlasMap.txt" />
+    <EmbeddedResource Include="$(MobileAssets)/Atlas.rgba" LogicalName="Atlas.rgba" />
+  </ItemGroup>
+  <Target Name="RequireStarlitArt" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(MobileAssets)/Atlas.rgba')" Text="Run python3 Tools/Mobile/prepare.py from the repository root first." />
+  </Target>
+</Project>

@@ -42,7 +42,7 @@ namespace Starlit.Core
             Require(b.starterRows >= 0 && b.starterRows <= r.rows - Piece.Bar.Height, "Starter rows");
             Require(b.Opening()[0] == Shape.Pair && b.Lesson()[0] == Shape.Bar && b.Bag().Length > 0, "Piece plans");
             Require(p.items != null && p.items.Length == r.itemCount &&
-                    Enum.GetValues(typeof(Relic)).Length == r.itemCount, "Relic count");
+                    Enum.GetNames(typeof(Relic)).Length == r.itemCount, "Relic count");
             var names = new HashSet<string>();
             for (int i = 0; i < p.items.Length; i++)
             {

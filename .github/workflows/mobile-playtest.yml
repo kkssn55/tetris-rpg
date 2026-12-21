@@ -1,0 +1,113 @@
+name: Starlit Android APK and iOS playtests
+run-name: Mobile playtests · ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    if: github.event.repository.visibility == 'public'
+    uses: ./.github/workflows/mobile-checks.yml
+
+  native:
+    needs: checks
+    if: github.event.repository.visibility == 'public'
+    name: ${{ matrix.platform }} · shared C# game
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-24.04
+          - platform: ios
+            runner: xcode-27
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - name: Check out the selected commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up .NET for the native playtest
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/starlit-dotnet
+        with:
+          dotnet-version: 10.0.405
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Prepare pixels and test the platform adapter
+        run: |
+          python3 -m pip install --requirement Tools/requirements.txt
+          python3 Tools/Mobile/prepare.py
+          cd Tools/Mobile
+          dotnet run --project Tests -c Release
+      - name: Install the pinned platform workload
+        working-directory: Tools/Mobile
+        run: dotnet workload install ${{ matrix.platform }} --version 10.0.405.1
+      - name: Build and verify the offline APK
+        if: matrix.platform == 'android'
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash Tools/Mobile/build-android.sh
+      - name: Save the installable APK
+        if: matrix.platform == 'android'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Starlit-Android
+          path: Artifacts/Playtest/Starlit-Android.apk
+          if-no-files-found: error
+          retention-days: 5
+      - name: Build for iOS Simulator on Apple Silicon
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+        if: matrix.platform == 'ios'
+        run: bash Tools/Mobile/build-ios.sh simulator
+      - name: Save Simulator app with executable permissions
+        if: matrix.platform == 'ios'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Starlit-iOS-Simulator
+          path: Artifacts/Playtest/Starlit-iOS-Simulator.zip
+          if-no-files-found: error
+          retention-days: 5
+      - name: Compile unsigned arm64 iOS device app
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+        if: matrix.platform == 'ios'
+        run: bash Tools/Mobile/build-ios.sh device
+      - name: Save unsigned device build
+        if: matrix.platform == 'ios'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Starlit-iOS-Unsigned
+          path: Artifacts/Playtest/Starlit-iOS-Unsigned.zip
+          if-no-files-found: error
+          retention-days: 5
+      - name: Launch the APK on Android 15
+        if: matrix.platform == 'android'
+        run: bash Tools/Mobile/start-emulator.sh
+      - name: Launch on an iOS 27 Simulator
+        if: ${{ !cancelled() && matrix.platform == 'ios' && hashFiles('Artifacts/Playtest/Starlit-iOS-Simulator.zip') != '' }}
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+        run: python3 Tools/Mobile/smoke.py ios
+      - name: Save screen checks
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Starlit-${{ matrix.platform }}-checks
+          path: |
+            Artifacts/Playtest/*.png
+            Artifacts/Playtest/*.txt
+          if-no-files-found: ignore
+          retention-days: 5
