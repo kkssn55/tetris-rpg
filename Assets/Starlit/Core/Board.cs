@@ -80,8 +80,10 @@ namespace Starlit.Core
             cells = initial == null ? new byte[Width, Height] : (byte[,])initial.Clone();
         }
 
-        private bool Fits(Piece piece, int left, int bottom)
+        internal bool Fits(Piece piece, int left, int bottom)
         {
+            if (piece.Width <= 0 || left < 0 || left > Width - piece.Width ||
+                bottom < 0 || bottom > Height - piece.Height) return false;
             for (int y = 0; y < piece.Height; y++)
                 for (int x = 0; x < piece.Width; x++)
                     if (piece.Has(x, y) && cells[left + x, bottom + y] != 0) return false;
@@ -89,18 +91,21 @@ namespace Starlit.Core
         }
 
         // Never teleport a stone through an overhang or a blocked ceiling.
-        public int LandingY(Piece piece, int left)
+        public int LandingY(Piece piece, int left) => LandingY(piece, left, Height - piece.Height);
+
+        internal int LandingY(Piece piece, int left, int y)
         {
-            int y = Height - piece.Height;
-            if (piece.Width <= 0 || left < 0 || left > Width - piece.Width || y < 0 ||
-                !Fits(piece, left, y)) return -1;
+            if (!Fits(piece, left, y)) return -1;
             while (y > 0 && Fits(piece, left, y - 1)) y--;
             return y;
         }
 
         public bool TryDrop(Piece piece, int left, out Placement placement)
+            => TryDropFrom(piece, left, Height - piece.Height, out placement);
+
+        internal bool TryDropFrom(Piece piece, int left, int startY, out Placement placement)
         {
-            int bottom = LandingY(piece, left);
+            int bottom = LandingY(piece, left, startY);
             placement = default;
             if (bottom < 0) return false;
             for (int y = 0; y < piece.Height; y++)

@@ -28,6 +28,7 @@ internal static class Capture
     public static int Frames(string folder, int height)
     {
         var atlas = Load(Path.Combine(folder, "Atlas.rgba"));
+        RulesSpec.VerifyBattlePixels(Program.ReadBalance(), atlas, height);
         var run = new GameRun(Program.ReadBalance(), 23);
         var ui = new Controls(run, height, 23);
         var view = new GameView(ui, atlas);
@@ -35,7 +36,18 @@ internal static class Capture
         void Until(Phase phase)
         {
             double end = run.Elapsed + 185;
-            while (run.State != phase && !run.Finished && run.Elapsed < end) ui.Advance(1.0 / 60);
+            while (run.State != phase && !run.Finished && run.Elapsed < end)
+            {
+                if (run.Battle == Encounter.Boss && run.CanUseSkill &&
+                    (phase == Phase.Puzzle || phase == Phase.Victory))
+                    ui.Act(Command.Skill);
+                else if (phase == Phase.Victory && run.State == Phase.Puzzle)
+                {
+                    PlayPattern.CompleteBoard(run);
+                    ui.Advance(.1);
+                }
+                else ui.Advance(1.0 / 60);
+            }
             if (run.State != phase) throw new InvalidOperationException("Expected " + phase + ", got " + run.State);
         }
         ui.Advance(1.1);
@@ -44,8 +56,10 @@ internal static class Capture
         Save("field");
         ui.Advance(2.47);
         Save("pickup");
+        ui.Advance(2.3);
+        Save("stored");
         Until(Phase.Ready);
-        ui.Advance(.25);
+        ui.Advance(1.2);
         Save("charged");
         Until(Phase.Puzzle);
         ui.Advance(.35);
@@ -62,7 +76,9 @@ internal static class Capture
         ui.Act(Command.Drop);
         ui.Advance(.09);
         Save("clear");
-        ui.Advance(2.01);
+        ui.Advance(.32);
+        Save("trail");
+        ui.Advance(1.69);
         for (int i = 0; i < 5; i++)
         {
             run.Puzzle.Aim(i % 3 * 2);
@@ -79,8 +95,12 @@ internal static class Capture
         ui.Advance(5.2);
         Save("boss");
         run.Equip(Relic.Star);
+        while (!run.CanUseSkill && !run.Finished) ui.Advance(.05);
+        Save("skill");
         Until(Phase.Puzzle);
-        ui.Advance(12.3);
+        ui.Advance(1.25);
+        Save("bossboard");
+        ui.Advance(11.05);
         Save("free");
         PlayPattern.CompleteBoard(run);
         Until(Phase.Field);

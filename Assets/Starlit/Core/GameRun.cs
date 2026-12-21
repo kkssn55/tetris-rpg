@@ -4,6 +4,7 @@ using System.Collections.Generic;
 namespace Starlit.Core
 {
     public enum Phase { Field, Ready, Puzzle, Impact, Choice, Victory, Defeat }
+    public enum Encounter { Trail, Elite, Boss }
     public enum Milestone
     {
         AutoAttack, FirstPickup, FirstPuzzle, FirstCast, TripleClear, TripleCast,
@@ -37,7 +38,15 @@ namespace Starlit.Core
         public Upgrade? Chosen { get; private set; }
         public bool UsedAutoChoice { get; private set; }
         public bool Finished => State == Phase.Victory || State == Phase.Defeat;
-        public bool CanEquip => (State == Phase.Field || State == Phase.Ready) && Chosen.HasValue;
+        public Encounter Battle { get; private set; }
+        public bool CanEquip => State == Phase.Field && Battle == Encounter.Boss;
+        public bool CanUseSkill => Field.Charged &&
+            ((Battle == Encounter.Boss && State == Phase.Field) ||
+             (Battle == Encounter.Elite && State == Phase.Ready &&
+              PhaseTime + 1e-9 >= Settings.prototype.combat.fullGaugeSeconds));
+        public double SkillHelpIn => Math.Max(0, Settings.prototype.combat.fullGaugeSeconds +
+            Settings.prototype.tutorial.skillAssistSeconds - PhaseTime);
+        public int AssistedSkills { get; private set; }
         public event Action<Cue, Enemy, int> Feedback;
 
         public GameRun(Balance settings, int seed)
@@ -55,6 +64,8 @@ namespace Starlit.Core
             Field = new Combat(Settings, Signal);
             Puzzle = null;
             Equipped = Relic.Bloom;
+            Battle = Encounter.Trail;
+            AssistedSkills = 0;
             Chosen = null;
             Elapsed = fieldElapsed = 0;
             Casts = TotalLines = LastPower = Triples = 0;
@@ -83,7 +94,7 @@ namespace Starlit.Core
         public bool Collect(int index)
         {
             if (State != Phase.Field || !Field.Collect(index)) return false;
-            if (Field.Charged) Ready();
+            CheckEliteGate();
             return true;
         }
 
@@ -94,14 +105,18 @@ namespace Starlit.Core
             return true;
         }
 
-        private void Ready()
+        private void CheckEliteGate()
         {
-            Field.GatherWave();
+            if (Battle != Encounter.Trail || !Field.Charged ||
+                fieldElapsed < Settings.prototype.tutorial.eliteAfterSeconds) return;
+            Battle = Encounter.Elite;
+            Field.StartElite(Casts == 1);
             Enter(Phase.Ready);
         }
 
-        private void OpenPuzzle()
+        public bool UseSkill()
         {
+            if (!CanUseSkill) return false;
             Field.PreparePuzzle();
             Lesson lesson = Casts == 0 ? Lesson.Open : Casts == 1 ? Lesson.Triple : Lesson.Free;
             Puzzle = new PuzzleSession(Settings, lesson, random);
@@ -109,6 +124,7 @@ namespace Starlit.Core
             Enter(Phase.Puzzle);
             Mark(Milestone.FirstPuzzle);
             Signal(Cue.BoardOpened, null, Casts);
+            return true;
         }
 
         private void OnPlacement(Placement result)
@@ -133,7 +149,7 @@ namespace Starlit.Core
         private void ResolvePuzzle()
         {
             Puzzle.Dropped -= OnPlacement;
-            LastPower = Field.Power(Puzzle.Lines, Puzzle.Multiplier);
+            LastPower = Field.Power(Puzzle);
             Enter(Phase.Impact);
             Field.Cast(Equipped, LastPower, Puzzle.Lines > 0);
             Casts++;
@@ -161,7 +177,11 @@ namespace Starlit.Core
             }
             else
             {
-                if (Casts == 1) Equipped = Relic.Arc;
+                if (Casts == 1)
+                {
+                    Equipped = Relic.Arc;
+                    Battle = Encounter.Trail;
+                }
                 Enter(Phase.Field);
             }
         }
@@ -174,6 +194,7 @@ namespace Starlit.Core
             Signal(Cue.Upgrade, null, (int)upgrade);
             Equipped = Relic.Bloom;
             Enter(Phase.Field);
+            Battle = Encounter.Boss;
             Field.StartBoss(upgrade);
             Mark(Milestone.MiniBoss);
             return true;
@@ -201,11 +222,12 @@ namespace Starlit.Core
                         if (CheckEnd()) break;
                         if (Field.Boss == null && fieldElapsed >= tuning.tutorial.supplySeconds)
                             Field.Supply();
-                        if (Field.Charged) Ready();
+                        CheckEliteGate();
                         break;
                     case Phase.Ready:
                         Field.MoveIntoFormation(dt);
-                        if (PhaseTime + 1e-9 >= tuning.combat.fullGaugeSeconds) OpenPuzzle();
+                        // Only the two teaching encounters offer hands-free help.
+                        if (SkillHelpIn < 1e-9 && UseSkill()) AssistedSkills++;
                         break;
                     case Phase.Puzzle:
                         Puzzle.Advance(dt);

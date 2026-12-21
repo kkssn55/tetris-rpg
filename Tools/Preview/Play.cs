@@ -81,7 +81,8 @@ public static partial class Play
     [JSExport] public static string State()
     {
         var r = controls.Run;
-        return (controls.Paused ? "Pause" : r.State.ToString()) + "-" + r.Casts + "-" + (r.Puzzle?.Placed ?? 0) + "-" + r.Equipped.ToString();
+        return (controls.Paused ? "Pause" : r.State.ToString()) + "-" + r.Casts + "-" +
+            (r.Puzzle?.Placed ?? 0) + "-" + r.Equipped + "-" + r.Battle + (r.CanUseSkill ? "-Armed" : "");
     }
     public static void Main() {}
 }

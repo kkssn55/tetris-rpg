@@ -25,13 +25,20 @@ namespace Starlit.Core
                     c.maxEnemies > 0 && c.bossHealth > 0 && c.bossDamage > 0 &&
                     c.bossAttackSeconds > 0 && c.bossSpawnSeconds > 0 && c.bossMinions >= 0 &&
                     c.gaugeCapacity > 0 && c.shotsPerDrop > 0 && c.bossShotsPerDrop > 0 && c.pickupSeconds > 0 &&
-                    c.fullGaugeSeconds > 0 && c.castSeconds > 0 && c.itemBaseDamage > 0 && c.damagePerRow > 0, "Combat");
+                    c.fullGaugeSeconds > 0 && c.castSeconds > 0 && c.itemBaseDamage > 0 && c.damagePerRow > 0 &&
+                    c.doubleBonus > 0 && c.comboBonus > 0, "Combat");
             Require(t.guideDropSeconds > 0 && t.guideDropSeconds < r.timeLimitSeconds &&
                     t.supplySeconds > c.firstShotSeconds && t.choiceSeconds > 0 &&
-                    t.lessonTargets > 0 && t.lessonTargets <= c.maxEnemies && t.attackBonus > 0 && t.healthBonus > 0 && t.itemBonus > 0, "Tutorial");
+                    t.eliteAfterSeconds > c.firstShotSeconds && t.eliteAfterSeconds <= t.supplySeconds &&
+                    t.firstEliteHealth > 0 && t.secondEliteHealth > 0 && t.skillAssistSeconds > 0 &&
+                    t.lessonTargets > 0 && t.lessonTargets <= c.maxEnemies &&
+                    t.attackBonus > 0 && t.healthBonus > 0 && t.itemBonus > 0, "Tutorial");
             // Two guaranteed supplies, two full puzzles, two result windows, then an auto-pick.
-            Require(2 * (t.supplySeconds + c.pickupSeconds + c.fullGaugeSeconds + r.timeLimitSeconds + c.castSeconds) +
+            Require(2 * (t.supplySeconds + c.pickupSeconds + c.fullGaugeSeconds + t.skillAssistSeconds +
+                         r.timeLimitSeconds + c.castSeconds) +
                     t.choiceSeconds + 1 <= r.onboardingSeconds, "Onboarding time budget");
+            Require(b.secondsPerRow > 0 && b.lockSeconds > 0 &&
+                    b.lockSeconds < t.guideDropSeconds, "Gravity");
             Require(b.starterRows >= 0 && b.starterRows <= r.rows - Piece.Bar.Height, "Starter rows");
             Require(b.Opening()[0] == Shape.Pair && b.Lesson()[0] == Shape.Bar && b.Bag().Length > 0, "Piece plans");
             Require(p.items != null && p.items.Length == r.itemCount &&
@@ -93,7 +100,7 @@ namespace Starlit.Core
     {
         public int heroHealth, heroDamage, enemyHealth, enemyDamage, maxEnemies;
         public int bossHealth, bossDamage, bossMinions, gaugeCapacity, shotsPerDrop, bossShotsPerDrop;
-        public int itemBaseDamage, damagePerRow;
+        public int itemBaseDamage, damagePerRow, doubleBonus, comboBonus;
         public float attackSeconds, firstShotSeconds, approachSeconds, enemyAttackSeconds;
         public float enemySpawnSeconds, bossAttackSeconds, bossSpawnSeconds, pickupSeconds, fullGaugeSeconds, castSeconds;
     }
@@ -101,7 +108,8 @@ namespace Starlit.Core
     [Serializable]
     public sealed class TutorialSettings
     {
-        public float guideDropSeconds, supplySeconds, choiceSeconds;
+        public float guideDropSeconds, supplySeconds, choiceSeconds, eliteAfterSeconds, skillAssistSeconds;
+        public int firstEliteHealth, secondEliteHealth;
         public int attackBonus, healthBonus, itemBonus, lessonTargets;
     }
 
@@ -110,6 +118,7 @@ namespace Starlit.Core
     {
         public string opening, lesson, bag;
         public int starterRows;
+        public float secondsPerRow, lockSeconds;
         public Shape[] Opening() => Parse(opening);
         public Shape[] Lesson() => Parse(lesson);
         public Shape[] Bag() => Parse(bag);

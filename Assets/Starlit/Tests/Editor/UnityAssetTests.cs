@@ -30,6 +30,7 @@ namespace Starlit.Tests
             var atlas = new Atlas(source.width, source.height, source.GetRawTextureData(),
                 Resources.Load<TextAsset>("AtlasMap").text, true);
             var balance = JsonUtility.FromJson<Balance>(Resources.Load<TextAsset>("Balance").text);
+            RulesSpec.VerifyBattlePixels(balance, atlas, 480);
             var ui = new Controls(new GameRun(balance, 101), 480, 101);
             var view = new GameView(ui, atlas);
             int[] first = (int[])view.Draw().Pixels.Clone();

@@ -48,18 +48,23 @@ namespace Starlit.View
     public sealed class Layout
     {
         public int Height { get; }
-        public int Deck => Height - 200;
-        public int Floor => Deck - 28;
-        public int Middle => Height / 2;
-        public int Cell { get; }
+        // The actors and HUD never move when the charge deck becomes a puzzle.
+        public int Deck => Height / 3;
+        public int Floor => Deck - 13;
+        public int Middle => Deck + (Height - Deck) / 2;
+        public int CellWidth { get; }
+        public int CellHeight { get; }
         public Box Grid { get; }
         public Box Pause => new Box(230, 6, 34, 34);
-        public Box Item(int index) => new Box(10 + 63 * (index % 4), Height - 110 + index / 4 * 53, 60, 49);
-        public Box Left => new Box(10, Height - 57, 48, 46);
-        public Box Right => new Box(63, Height - 57, 48, 46);
-        public Box Turn => new Box(116, Height - 57, 56, 46);
-        public Box Drop => new Box(177, Height - 57, 83, 46);
-        public Box Option(int n) => new Box(27, Middle - 72 + n * 64, 216, 56);
+        private int ItemStep => 57 + (Height - Deck - 288) / 6;
+        public Box Item(int index) => new Box(10 + 63 * (index % 4),
+            Height - 6 - (2 - index / 4) * ItemStep, 60, ItemStep - 5);
+        public Box Skill => new Box(10, Item(0).Y - 48, 249, 41);
+        public Box Left => new Box(10, Height - 46, 48, 39);
+        public Box Right => new Box(63, Height - 46, 48, 39);
+        public Box Turn => new Box(116, Height - 46, 56, 39);
+        public Box Drop => new Box(177, Height - 46, 83, 39);
+        public Box Option(int n) => new Box(22, Middle - 61 + n * 58, 226, 52);
         public Box Retry => new Box(46, Middle + 67, 178, 46);
         public Box Resume => new Box(46, Middle - 49, 178, 46);
         public Box Sound => new Box(46, Middle + 9, 178, 46);
@@ -67,9 +72,12 @@ namespace Starlit.View
         public Layout(int height, Confirmed rules)
         {
             Height = height;
-            Cell = Math.Min(156 / rules.columns, (height - 182) / rules.rows);
-            int gridHeight = Cell * rules.rows;
-            Grid = new Box(13, (height - gridHeight - 28) / 2, Cell * rules.columns, gridHeight);
+            int available = height - Deck - 102;
+            CellHeight = Math.Min(28, available / rules.rows);
+            CellWidth = Math.Min(162 / rules.columns, CellHeight + 6);
+            int gridHeight = CellHeight * rules.rows;
+            Grid = new Box(13, Deck + 35 + (available - gridHeight) / 2,
+                CellWidth * rules.columns, gridHeight);
         }
 
         public int EnemyX(Enemy e)
@@ -89,7 +97,7 @@ namespace Starlit.View
             progress *= progress;
             int fromX = EnemyX(pickup.Source), fromY = EnemyY(pickup.Source);
             x = fromX + (int)((23 - fromX) * progress);
-            y = fromY + (int)((Deck + 18 - fromY) * progress - Math.Sin(t * Math.PI) * 36);
+            y = fromY + (int)((Deck + 20 - fromY) * progress - Math.Sin(t * Math.PI) * 36);
         }
     }
 }

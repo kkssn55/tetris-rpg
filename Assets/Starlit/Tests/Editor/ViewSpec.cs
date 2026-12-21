@@ -25,7 +25,7 @@ namespace Starlit.Tests
                 Check(!v.Map(r.X - 1, r.Y, out _, out _), "reject left gutter");
                 Check(!v.Map(r.X, r.Y + r.H, out _, out _), "reject top gutter");
                 var l = new Layout(v.Height, b.confirmed);
-                foreach (var box in new[] { l.Drop, l.Turn, l.Left, l.Right, l.Pause, l.Grid,
+                foreach (var box in new[] { l.Drop, l.Turn, l.Left, l.Right, l.Pause, l.Grid, l.Skill,
                                              l.Option(2), l.Retry, l.Item(7), l.Item(0) })
                 {
                     int sx = r.X + (int)((box.CenterX + .5) * r.W / Viewport.Width);
@@ -41,10 +41,13 @@ namespace Starlit.Tests
             {
                 var l = new Layout(h, b.confirmed);
                 var grid = l.Grid;
-                Check(grid.W == 6 * l.Cell && grid.H == 10 * l.Cell && grid.Y >= 76 &&
-                      grid.Y + grid.H + 30 < l.Drop.Y, "board clearance");
+                Check(grid.W == 6 * l.CellWidth && grid.H == 10 * l.CellHeight &&
+                      grid.Y >= l.Deck + 35 && grid.Y + grid.H + 20 < l.Drop.Y, "board clearance");
                 Check(l.Item(7).Y + l.Item(7).H < h && l.Item(7).X + l.Item(7).W < 270, "item card");
-                Check(l.Floor >= 200 && l.Floor < l.Deck, "scene floor");
+                Equal(h / 3, l.Deck, "reserved upper third");
+                Check(l.Floor - 77 >= 41 && l.Floor < l.Deck, "boss between HUD and board");
+                Check(l.Skill.Y > l.Deck && l.Skill.Y + l.Skill.H < l.Item(0).Y, "skill button");
+                Check(l.Option(0).Y > l.Deck && l.Retry.Y + l.Retry.H < h, "panels stay below fight");
             }
         }
 
@@ -52,6 +55,61 @@ namespace Starlit.Tests
         {
             ui.Down(box.CenterX, box.CenterY);
             ui.Up(box.CenterX, box.CenterY);
+        }
+
+        private static void UpperFieldRejectsBoardInput(Balance b)
+        {
+            foreach (int height in new[] { 432, 480, 540, 600 })
+            {
+                var run = new GameRun(b, 7);
+                var ui = new Controls(run, height, 7);
+                Until(run, Phase.Ready);
+                ui.Advance(1);
+                var l = ui.Layout;
+                Tap(ui, l.Skill);
+                Equal(Phase.Puzzle, run.State, "skill button");
+                Tap(ui, new Box(l.Grid.X, 41, l.Grid.W, l.Deck - 41));
+                Equal(0, run.Puzzle.Placed, "field cannot place a piece");
+                ui.Advance(.8);
+                double position = run.Puzzle.FallY;
+                Tap(ui, l.Pause);
+                ui.Advance(10);
+                Equal(position, run.Puzzle.FallY, "pause freezes gravity");
+                Tap(ui, l.Resume);
+                Tap(ui, l.Drop);
+                Equal(1, run.Puzzle.Placed, "actual drop button");
+                ui.Down(l.Grid.CenterX, l.Grid.CenterY);
+                ui.Up(l.Grid.CenterX, l.Floor);
+                Equal(1, run.Puzzle.Placed, "release on field cancels");
+            }
+        }
+
+        public static void VerifyBattlePixels(Balance b, Atlas atlas, int height)
+        {
+            var run = new GameRun(b, 11);
+            var ui = new Controls(run, height, 11);
+            var view = new GameView(ui, atlas);
+            // Compare at the same time, without advancing the animation by a frame.
+            for (int encounter = 0; encounter < 3; encounter++)
+            {
+                while (!run.CanUseSkill && !run.Finished && run.Elapsed < b.confirmed.onboardingSeconds)
+                {
+                    ui.Advance(.05);
+                    if (run.State == Phase.Choice) Tap(ui, ui.Layout.Option(0));
+                }
+                Check(run.CanUseSkill, "ready for pixel comparison");
+                int[] field = (int[])view.Draw().Pixels.Clone();
+                Tap(ui, ui.Layout.Skill);
+                Equal(Phase.Puzzle, run.State, "skill opens board");
+                int[] board = view.Draw().Pixels;
+                int split = ui.Layout.Deck * Viewport.Width;
+                int changed = 0;
+                for (int i = 0; i < split; i++)
+                    if (field[i] != board[i]) throw new InvalidOperationException("Battle covered at pixel " + i);
+                for (int i = split; i < field.Length; i++) if (field[i] != board[i]) changed++;
+                Check(changed > Viewport.Width * 80, "new control panel below unchanged battle");
+                ui.Advance(b.confirmed.timeLimitSeconds);
+            }
         }
 
         private static void DragAndCancel(Balance b)

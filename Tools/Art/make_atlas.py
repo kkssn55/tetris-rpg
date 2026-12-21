@@ -5,7 +5,7 @@ import argparse
 import re
 from actors import keeper, bramble, moth, warden, app_icon
 from emblems import relics, pickup
-from world import valley
+from world import valley, crossing
 from glyphs import LATIN, glyph
 
 ROOT = Path(__file__).resolve().parents[2] / 'Assets' / 'Starlit'
@@ -13,6 +13,7 @@ OUT = ROOT / 'Resources'
 
 def sprites():
     yield 'valley', valley()
+    yield 'bridge', crossing()
     for label, factory, frames in [('fox',keeper,3),('thorn',bramble,2),
                                     ('moth',moth,2),('boss',warden,2)]:
         for i in range(frames):
@@ -35,10 +36,12 @@ def build():
     for name, sprite in sprites():
         if name == 'valley':
             px, py = 0, 0
+        elif name == 'bridge':
+            px, py = 0, 411
         else:
             if x+sprite.w > sheet.width:
                 y += line + 1
-                x, line = (271 if y < 411 else 0), 0
+                x, line = (271 if y < 500 else 0), 0
             px, py = x, y
             x += sprite.w+1
             line = max(line,sprite.h)

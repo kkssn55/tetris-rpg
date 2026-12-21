@@ -56,6 +56,7 @@ internal static class Simulation
                 Tap(ui, ui.Layout.Option((int)upgrade));
                 Tap(ui, ui.Layout.Item((int)item));
             }
+            if (pattern != 0 && run.CanUseSkill) Tap(ui, ui.Layout.Skill);
             if (pattern == 0 || run.State != Phase.Puzzle || run.Elapsed < next || run.PhaseTime < 1.1)
                 continue;
             var p = run.Puzzle;

@@ -14,6 +14,7 @@ namespace Starlit.Core
         public int Id { get; }
         public int Slot { get; }
         public bool IsBoss { get; }
+        public bool IsElite { get; }
         public int MaxHealth { get; }
         public int Health { get; internal set; }
         public double Approach { get; internal set; }
@@ -21,12 +22,13 @@ namespace Starlit.Core
         public double PoisonLeft { get; internal set; }
         internal double PoisonTick;
 
-        internal Enemy(int id, int slot, bool boss, CombatSettings c)
+        internal Enemy(int id, int slot, bool boss, CombatSettings c, int eliteHealth = 0)
         {
             Id = id;
             Slot = slot;
             IsBoss = boss;
-            MaxHealth = Health = boss ? c.bossHealth : c.enemyHealth;
+            IsElite = eliteHealth > 0;
+            MaxHealth = Health = boss ? c.bossHealth : IsElite ? eliteHealth : c.enemyHealth;
             Approach = boss ? 1 : 0;
             AttackIn = boss ? c.bossAttackSeconds : c.approachSeconds;
         }
@@ -132,7 +134,7 @@ namespace Starlit.Core
             if (enemy.Health != 0) return;
             enemies.Remove(enemy);
             Kills++;
-            if (!enemy.IsBoss) drops.Add(new Pickup(enemy));
+            if (!enemy.IsBoss && !Charged) drops.Add(new Pickup(enemy));
             emit(Cue.Defeated, enemy, 0);
         }
 
@@ -162,16 +164,22 @@ namespace Starlit.Core
             int gain = Wind > 0 ? balance.Item(Relic.Wind).amount : 1;
             gain = Math.Min(gain, c.gaugeCapacity - Charge);
             Charge += gain;
+            if (Charged) drops.Clear();
             Collected++;
             emit(Cue.Collected, drop.Source, gain);
             return true;
         }
 
-        internal void GatherWave()
+        internal void StartElite(bool second)
         {
-            // The first splash and the first chain must visibly hit a group, even on a perfect run.
-            if (Boss == null)
-                while (enemies.Count < balance.prototype.tutorial.lessonTargets) Spawn();
+            // Two distinct encounters teach skill activation before the unassisted boss.
+            var t = balance.prototype.tutorial;
+            enemies.Clear();
+            drops.Clear();
+            int hp = second ? t.secondEliteHealth : t.firstEliteHealth;
+            for (int i = 0; i < t.lessonTargets; i++)
+                enemies.Add(new Enemy(nextEnemy++, i, false, c, hp));
+            spawnIn = c.enemySpawnSeconds;
         }
 
         internal void MoveIntoFormation(double seconds)
@@ -206,7 +214,8 @@ namespace Starlit.Core
                 Shots++;
                 emit(critical ? Cue.Critical : Cue.Shot, target, amount);
                 Hit(target, amount);
-                if (Shots % (Boss == null ? c.shotsPerDrop : c.bossShotsPerDrop) == 0) drops.Add(new Pickup(target));
+                if (!Charged && Shots % (Boss == null ? c.shotsPerDrop : c.bossShotsPerDrop) == 0)
+                    drops.Add(new Pickup(target));
                 fireIn = Math.Max(0, fireIn + c.attackSeconds);
                 if (Won) return;
             }
@@ -242,8 +251,12 @@ namespace Starlit.Core
             }
         }
 
-        public int Power(int lines, int multiplier)
-            => (c.itemBaseDamage + (lines > 0 ? bonus : 0) + lines * c.damagePerRow) * multiplier;
+        public int Power(PuzzleSession puzzle)
+            => Power(puzzle.Lines, puzzle.Multiplier, puzzle.Doubles, puzzle.ComboSteps);
+
+        internal int Power(int lines, int multiplier, int doubles = 0, int comboSteps = 0)
+            => (c.itemBaseDamage + (lines > 0 ? bonus : 0) + lines * c.damagePerRow +
+                doubles * c.doubleBonus + comboSteps * c.comboBonus) * multiplier;
 
         internal void Cast(Relic relic, int power, bool hasLine)
         {

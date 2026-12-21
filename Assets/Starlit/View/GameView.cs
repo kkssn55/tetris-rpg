@@ -58,21 +58,25 @@ namespace Starlit.View
             while (old < effects.Count && Now - effects[old].Start > 1.8) old++;
             if (old != 0) effects.RemoveRange(0, old);
 
-            if (game.State == Phase.Puzzle) DrawPuzzle();
-            else
+            DrawWorld();
+            BeginDeck();
+            switch (game.State)
             {
-                DrawWorld();
-                DrawHeroBar();
-                DrawDeck();
-                DrawPickups();
-                switch (game.State)
-                {
-                    case Phase.Impact: DrawImpact(); break;
-                    case Phase.Choice: DrawChoice(); break;
-                    case Phase.Victory:
-                    case Phase.Defeat: DrawEnd(); break;
-                }
+                case Phase.Puzzle:
+                case Phase.Impact:
+                    DrawPuzzle();
+                    if (game.State == Phase.Impact) DrawImpact();
+                    DrawChargeTrails();
+                    break;
+                case Phase.Choice: DrawChoice(); break;
+                case Phase.Victory:
+                case Phase.Defeat: DrawEnd(); break;
+                default:
+                    DrawDeck();
+                    DrawPickups();
+                    break;
             }
+            DrawHeroBar();
             if (ui.Paused) DrawPause();
             return c;
         }

@@ -111,6 +111,7 @@ namespace Starlit.Runtime
                 if (keyboard.leftArrowKey.wasPressedThisFrame) ui.Act(Command.Left);
                 if (keyboard.rightArrowKey.wasPressedThisFrame) ui.Act(Command.Right);
                 if (keyboard.upArrowKey.wasPressedThisFrame) ui.Act(Command.Rotate);
+                if (keyboard.sKey.wasPressedThisFrame) { ui.Act(Command.Skill); return; }
                 if (keyboard.spaceKey.wasPressedThisFrame) { ui.Act(Command.Drop); return; }
             }
             var touch = Touchscreen.current?.primaryTouch;

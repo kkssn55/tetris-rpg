@@ -10,7 +10,7 @@ namespace Starlit.View
             var p = game.Puzzle;
             int id = (int)game.Equipped;
             double t = game.PhaseTime;
-            int centerY = game.Field.Boss == null ? 94 : 122;
+            int centerY = l.Middle - 7;
             int tone = RelicColors[id];
 
             // Short, item-specific discharges leave the field and damage numbers visible.
@@ -25,6 +25,7 @@ namespace Starlit.View
                         for (int j = 0; j < 9; j++)
                         {
                             int y = l.Floor - 23 - (9 - j) * 12;
+                            if (y < 42) continue;
                             int x = target + ((j + frame / 4) % 2 == 0 ? 6 : -6);
                             c.Line(x, y, 2 * target - x, y + 12, frame % 3 == 0 ? White : Gold);
                             c.Line(x + 1, y, 2 * target - x + 1, y + 12, Gold);
@@ -50,35 +51,37 @@ namespace Starlit.View
                     c.Star(x, y, i % 3, i % 2 == 0 ? White : tone);
                 }
             }
-            var b = new Box(43, centerY - 34, 184, 68);
+            c.Shade(0, l.Deck + 3, 270, h - l.Deck - 3, Ink, 168);
+            var b = new Box(24, centerY - 67, 222, 136);
             Plate(b, Base, p.Multiplier > 1 ? Gold : tone);
-            c.Sprite(Icons[id], b.X + 11, b.Y + 9, p.Lines == 0 ? Rim : -1);
-            c.Label(b.X + 42, b.Y + 21, p.Lines > 0 ? settings.Item(game.Equipped).name : "잔불", tone);
-            c.Right(b.X + b.W - 14, b.Y + 21, "×" + p.Multiplier, Gold, 2);
-            c.Center(135, centerY + 14, p.Lines + "줄 삭제  ·  공격력 " + game.LastPower, White);
+            c.Sprite(Icons[id], b.X + 13, b.Y + 10, p.Lines == 0 ? Rim : -1);
+            c.Label(b.X + 46, b.Y + 23, p.Lines > 0 ? settings.Item(game.Equipped).name : "잔불", tone, 2);
+            c.Right(b.X + b.W - 14, b.Y + 23, "×" + p.Multiplier, Gold, 2);
+            Divider(b.X + 12, b.Y + 44, b.W - 24);
+            c.Center(135, b.Y + 61, p.ClearedBlocks + "칸  ·  " + p.Lines + "줄  ·  최고 " + p.BestCombo + "콤보", White);
+            c.Center(135, b.Y + 90, "공격력 " + game.LastPower, Gold, 2);
+            c.Center(135, b.Y + 116, p.Lines == 0 ? "한 줄부터 스킬 효과 발동" :
+                settings.Item(game.Equipped).description, Muted);
         }
 
         private void DrawChoice()
         {
             int y = l.Middle;
             var t = settings.prototype.tutorial;
-            c.Shade(0, 0, 270, h, Ink, 206);
-            Plate(new Box(14, y - 154, 242, 312), Base, 0xb77b52);
-            Heading(y - 122, "강화 선택", Gold);
-            c.Center(135, y - 89, "가시뿔과의 결전 준비", White);
+            Heading(y - 109, "강화 선택", Gold);
+            c.Center(135, y - 80, "가시뿔과의 결전 준비", White);
             ChoiceCard(0, 7, "날선 별빛", "자동공격 +" + t.attackBonus);
             ChoiceCard(1, 2, "새순의 심장", "최대 생명력과 체력 +" + t.healthBonus);
             ChoiceCard(2, 0, "밝은 등불", "아이템 공격력 +" + t.itemBonus);
             int left = (int)Math.Ceiling(t.choiceSeconds - game.PhaseTime);
-            c.Center(135, y + 134, left + "초 뒤 날선 별빛 자동 선택", Muted);
-            PauseIcon();
+            c.Center(135, y + 121, left + "초 뒤 날선 별빛 자동 선택", Muted);
         }
 
         private void ChoiceCard(int n, int icon, string name, string text)
         {
             var b = l.Option(n);
             Plate(b, Panel, n == 0 ? Gold : Rim, true);
-            c.Sprite(Icons[icon], b.X + 9, b.Y + 14);
+            c.Sprite(Icons[icon], b.X + 9, b.Y + 12);
             c.Label(b.X + 40, b.Y + 15, name, RelicColors[icon]);
             c.Label(b.X + 40, b.Y + 36, text, White);
         }
@@ -87,7 +90,6 @@ namespace Starlit.View
         {
             int y = l.Middle;
             bool won = game.State == Phase.Victory;
-            c.Shade(0, 0, 270, h, Ink, 193);
             Plate(new Box(20, y - 134, 230, 268), Base, won ? Gold : 0xb26482);
             Heading(y - 102, won ? "숲을 지켰다!" : "원정 실패", won ? Gold : Pink);
             c.Center(135, y - 66, won ? "가시뿔을 물리쳤어요" : "다른 아이템을 써 보세요", White);
@@ -108,7 +110,7 @@ namespace Starlit.View
         private void DrawPause()
         {
             int y = l.Middle;
-            c.Shade(0, 0, 270, h, Ink, 207);
+            c.Shade(0, l.Deck + 3, 270, h - l.Deck - 3, Ink, 207);
             Plate(new Box(24, y - 132, 222, 264), Base, Gold);
             Heading(y - 96, "일시 정지", White);
             Divider(43, y - 65, 184);

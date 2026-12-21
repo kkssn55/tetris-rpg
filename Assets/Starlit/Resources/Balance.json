@@ -33,12 +33,18 @@
       "fullGaugeSeconds": 0.8,
       "castSeconds": 2.4,
       "itemBaseDamage": 12,
-      "damagePerRow": 14
+      "damagePerRow": 14,
+      "doubleBonus": 8,
+      "comboBonus": 10
     },
     "tutorial": {
       "guideDropSeconds": 4,
       "supplySeconds": 22,
       "lessonTargets": 3,
+      "eliteAfterSeconds": 12,
+      "firstEliteHealth": 24,
+      "secondEliteHealth": 80,
+      "skillAssistSeconds": 7,
       "choiceSeconds": 8,
       "attackBonus": 5,
       "healthBonus": 55,
@@ -48,7 +54,9 @@
       "opening": "Pair,Corner,Pair,Single,Pair,Corner,Pair,Pair,Single,Corner",
       "lesson": "Bar,Pair,Corner,Single,Bar,Pair,Corner,Bar,Single,Pair",
       "bag": "Pair,Corner,Single,Bar,Pair,Corner,Bar,Single",
-      "starterRows": 3
+      "starterRows": 3,
+      "secondsPerRow": 0.52,
+      "lockSeconds": 0.32
     },
     "items": [
       { "id": "Bloom", "name": "불비꽃", "description": "모든 적에게 불꽃 피해" },

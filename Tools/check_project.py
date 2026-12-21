@@ -1,6 +1,9 @@
 """Offline project integrity checks, independent of the Unity license and platform modules."""
 from pathlib import Path
+import base64
+import gzip
 import json
+import xml.etree.ElementTree as ET
 import re
 
 import yaml
@@ -142,7 +145,7 @@ def validate_atlas():
             check(not used.intersection(indices), 'Overlap '+key)
             used.update(indices)
             names.add(key)
-    required = {'valley','pickup','fox0','fox1','fox2','boss0','boss1','thorn0','thorn1','moth0','moth1'}
+    required = {'valley','bridge','pickup','fox0','fox1','fox2','boss0','boss1','thorn0','thorn1','moth0','moth1'}
     items = read_json(folder/'Balance.json')['prototype']['items']
     required.update('relic'+str(i) for i in range(len(items)))
     for path in [folder/'Balance.json',*(GAME/'View').glob('*.cs')]:
@@ -150,9 +153,43 @@ def validate_atlas():
     check(required <= names,'Atlas missing '+str(required-names))
     print('PASS', len(names),'sprite/glyph regions, Korean coverage and import flags')
 
+def validate_preview():
+    source = (ROOT/'Starlit-preview.html').read_text('utf-8')
+    loader = (ROOT/'Tools/Preview/template.html').read_text('utf-8')
+    # Read only literal strings and JSON. Never run scripts embedded in the document.
+    packed = json.loads(re.search(r'^const pack = (.*);$', source, re.M)[1],
+                        object_pairs_hook=unique)
+    boot = json.loads(re.search(r'^const bootInfo = (.*);$', source, re.M)[1])
+    required = {'dotnet.js', 'Atlas.rgba'}
+    for group in ('jsModuleRuntime', 'jsModuleNative', 'wasmNative', 'assembly'):
+        required.update(boot['resources'][group])
+    check(set(packed) == required and 'Grove.wasm' in required, 'Incomplete preview')
+    for name, data in packed.items():
+        raw = gzip.decompress(base64.b64decode(data, validate=True))
+        check(len(raw)>0, 'Blank preview resource '+name)
+        if name.endswith('.wasm'):
+            check(raw[:4]==b'\x00asm', 'Invalid WebAssembly '+name)
+        elif name=='Atlas.rgba':
+            with Image.open(GAME/'Resources/Atlas.png') as image:
+                check(raw==image.convert('RGBA').tobytes(), 'Stale preview art')
+    settings, mapping = re.search(r"api.Start\((.*?),data\['Atlas.rgba'\],(.*?),height,",source).groups()
+    check(json.loads(settings)==(GAME/'Resources/Balance.json').read_text('utf-8'), 'Stale preview rules')
+    check(json.loads(mapping)==(GAME/'Resources/AtlasMap.txt').read_text('ascii'), 'Stale sprite map')
+    for line in loader.splitlines():
+        if any(key in line for key in ('ICON_DATA','RESOURCES_HERE','BOOT_JSON','GAME_SETTINGS','RUNTIME_NOTICES')):
+            continue
+        check(line in source, 'Stale preview template '+line[:48])
+    check('THIRD PARTY' in source.upper(), 'Missing runtime notices')
+    read_json(ROOT/'Tools/Preview/global.json')
+    for project in ('Tools/Checks/Starlit.Checks.csproj', 'Tools/Preview/Grove.csproj'):
+        check(ET.parse(ROOT/project).getroot().tag == 'Project', project)
+    print('PASS',len(packed),'preview resources, embedded settings, sprites, SDK and project XML')
+
+
 if __name__=='__main__':
     guids=validate_assets()
     validate_scene(guids)
     validate_mobile(guids)
     validate_packages()
     validate_atlas()
+    validate_preview()

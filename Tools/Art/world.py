@@ -161,14 +161,26 @@ def valley():
             a.rect(r.choice(['7577ae','6482ad','6c6198','8788b6']),x+j,y,1,57)
             a.rect('eca0a6',x+j,y,1,r.randrange(2,6))
             a.rect('a39ec6',x+j,y+r.randrange(30),1,r.randint(4,12))
-    for i in range(130):
-        x = r.randrange(270)
-        y = int(374-abs(142-x)*.36)
-        pine(a,r,x,y,r.randint(9,30),'222e53','3d4869')
-    for x in [5,23,39,53,66,221,242,254,264]:
-        pine(a,r,x,362,r.randint(55,83),'17283f','28455a')
     tree(a, r, False)
     tree(a, r, True)
+    for _ in range(65):
+        x,y=r.randrange(270),r.randrange(218,368)
+        if ((x-155)**2+(y-253)**2 < 900): continue
+        a.dot('fff3a0',x,y)
+        if r.randrange(4)==0:
+            a.glow('ffbc50',x,y,7,.6)
+            a.star('ffe494',x,y,1)
+    return a
+
+def crossing():
+    # The foreground tracks the actors' feet independently from the distant sun.
+    a, r = Canvas(270, 410), Random(107)
+    for i in range(155):
+        x = r.randrange(270)
+        y = int(377-abs(142-x)*.14)
+        pine(a,r,x,y,r.randint(7,24),'222e53','3d4869')
+    for x in [5,23,39,53,66,221,242,254,264]:
+        pine(a,r,x,368,r.randint(37,58),'17283f','28455a')
     for x in range(-8,300,12):
         leaves(a,r,x,368,r.randint(5,10),r.randint(1,6),('14263b','183548','225051','448677'))
     for x in [12, 73, 187, 258]:
@@ -178,13 +190,6 @@ def valley():
         a.rect('707380',x-5,352,10,1)
         a.rect('f8aa52',x-1,358,2,5)
         a.glow('ee994c', x,360,11,.36)
-    for _ in range(65):
-        x,y=r.randrange(270),r.randrange(218,368)
-        if ((x-155)**2+(y-253)**2 < 900): continue
-        a.dot('fff3a0',x,y)
-        if r.randrange(4)==0:
-            a.glow('ffbc50',x,y,7,.6)
-            a.star('ffe494',x,y,1)
     # Slate bridge with moss and a gilded inlay.
     a.rect('12192d',0,370,270,40)
     for row in range(3):
@@ -211,4 +216,6 @@ def valley():
             a.dot('ffb955',x-2,364)
     for x in [1,13,245,261]:
         leaves(a,r,x,379,10,4,('0f192a','14273a','1d474b','32665c'))
-    return a
+    layer = Canvas(270, 88)
+    layer.paste(a, 0, -299)
+    return layer

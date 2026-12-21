@@ -17,6 +17,13 @@ namespace Starlit.Tests
                 { nameof(ItemCardAndPickupHitBoxes), ItemCardAndPickupHitBoxes },
                 { nameof(TextureRoundTrip), TextureRoundTrip },
                 { nameof(SynthesizedCues), SynthesizedCues },
+                { nameof(TrailStoresChargeWithoutOpening), TrailStoresChargeWithoutOpening },
+                { nameof(BossNeedsSkillInput), BossNeedsSkillInput },
+                { nameof(GravityAndLockDelay), GravityAndLockDelay },
+                { nameof(GravityObeysObstaclesAndRotation), GravityObeysObstaclesAndRotation },
+                { nameof(ComboAndDoubleDamage), ComboAndDoubleDamage },
+                { nameof(GravityIsFrameIndependent), GravityIsFrameIndependent },
+                { nameof(UpperFieldRejectsBoardInput), UpperFieldRejectsBoardInput },
                 { nameof(ConfirmedContract), ConfirmedContract },
                 { nameof(BoardConservesStones), BoardConservesStones },
                 { nameof(LessonsHaveTargets), LessonsHaveTargets },
@@ -142,6 +149,161 @@ namespace Starlit.Tests
             }
         }
 
+        private static void TrailStoresChargeWithoutOpening(Balance b)
+        {
+            var run = new GameRun(b, 12);
+            Check(!run.UseSkill(), "no skill at start");
+            while (!run.Field.Charged && run.Elapsed < 15) run.Advance(.02);
+            Equal(Encounter.Trail, run.Battle, "stored before first gate");
+            Check(run.Field.Charged && !run.CanUseSkill && !run.UseSkill(), "no ordinary encounter puzzle");
+            int shots = run.Field.Shots;
+            run.Advance(1.5);
+            Check(run.Puzzle == null && run.Field.Shots > shots, "auto attacks continue at full charge");
+            Until(run, Phase.Ready);
+            Equal(Encounter.Elite, run.Battle, "actual elite wave");
+            foreach (var enemy in run.Field.Enemies) Check(enemy.IsElite, "elite formation");
+            Check(!run.UseSkill(), "formation in progress");
+            run.Advance(b.prototype.combat.fullGaugeSeconds + .1);
+            Check(run.CanUseSkill && run.UseSkill(), "manual elite activation");
+            Check(!run.UseSkill() && run.Field.Charge == 0, "no repeat charge");
+            Equal(0, run.AssistedSkills, "manual cast");
+            Until(run, Phase.Choice);
+            Equal(1, run.AssistedSkills, "only second lesson assisted");
+        }
+
+        private static void BossNeedsSkillInput(Balance b)
+        {
+            var run = new GameRun(b, 0);
+            Until(run, Phase.Choice);
+            run.Choose(Upgrade.Heart);
+            Check(!run.CanUseSkill && !run.UseSkill(), "insufficient charge");
+            while (!run.Field.Charged && !run.Finished) run.Advance(.05);
+            int shots = run.Field.Shots;
+            run.Advance(b.prototype.tutorial.skillAssistSeconds + 2);
+            Equal(Phase.Field, run.State, "boss cannot auto-cast");
+            Equal(2, run.Casts, "lessons only");
+            Check(run.Field.Shots > shots && run.Field.Drops.Count == 0, "keeps fighting without piling up pickups");
+            Check(run.Equip(Relic.Shell) && run.UseSkill(), "choose skill before firing");
+            Equal(Phase.Puzzle, run.State, "manual puzzle");
+            Equal(Lesson.Free, run.Puzzle.Lesson, "no tutorial rigging in boss fight");
+            Check(!run.CanUseSkill && !run.Equip(Relic.Wind), "locked during play");
+            run.Advance(b.confirmed.timeLimitSeconds);
+            Equal(3, run.Casts, "one discharge");
+            Check(!run.UseSkill(), "impact cannot spend twice");
+            Equal(2, run.AssistedSkills, "boss never assisted");
+        }
+
+        private sealed class FirstGap : Random
+        {
+            public override int Next(int maxValue) => 0;
+        }
+
+        private static PuzzleSession StraightChannel(Balance b, string bag, int height)
+        {
+            b.prototype.puzzle.starterRows = height;
+            b.prototype.puzzle.bag = bag;
+            return new PuzzleSession(b, Lesson.Free, new FirstGap());
+        }
+
+        private static void GravityAndLockDelay(Balance b)
+        {
+            var p = StraightChannel(b, "Single", 0);
+            var tune = b.prototype.puzzle;
+            double step = tune.secondsPerRow;
+            Equal(9.0, p.FallY, "spawn at top");
+            p.Advance(step / 2);
+            Check(Math.Abs(p.FallY - 8.5) < 1e-6, "continuous descent");
+            p.Aim(1);
+            p.Advance(step * 8.5);
+            Check(p.Grounded && p.Placed == 0, "resting before lock");
+            p.Advance(tune.lockSeconds * .9);
+            p.Aim(0);
+            Equal(0, p.Placed, "can reposition before lock");
+            p.Advance(tune.lockSeconds * .1 + .001);
+            Equal(1, p.Placed, "automatic lock");
+            Equal(1, p.Board[0, 0], "new location");
+            Check(p.FallY > 8 && p.FallY < 9, "next piece uses leftover time");
+            p.Aim(0);
+            p.Advance(8 * step + .1);
+            Check(p.Grounded && p.Landing == 1, "stack supports falling piece");
+            p.Aim(1);
+            Check(!p.Grounded, "move off ledge during lock delay");
+            p.Advance(.2);
+            Check(p.FallY < 1 && p.Placed == 1, "resumes falling");
+            Check(p.Drop() && p.Placed == 2 && p.Board[1, 0] == 1, "instant drop still works");
+        }
+
+        private static void GravityObeysObstaclesAndRotation(Balance b)
+        {
+            var p = StraightChannel(b, "Pair", 3);
+            p.Rotate();
+            p.Aim(0);
+            p.Advance(7.5 * b.prototype.puzzle.secondsPerRow);
+            Check(p.FallY > 0 && p.FallY < 1 && !p.Grounded, "inside narrow channel");
+            p.Aim(4);
+            Equal(0, p.Column, "cannot drag through a wall");
+            p.Rotate();
+            Equal(1, p.Current.Width, "illegal rotation refused");
+            Check(p.Drop() && p.Lines == 2, "clear from current height");
+            var blocked = StraightChannel(b, "Single", 0);
+            blocked.Aim(3);
+            blocked.Drop();
+            blocked.Aim(0);
+            blocked.Advance(8.5 * b.prototype.puzzle.secondsPerRow);
+            blocked.Aim(5);
+            Equal(2, blocked.Column, "large swipe sweeps intermediate columns");
+        }
+
+        private static void ComboAndDoubleDamage(Balance b)
+        {
+            var f = new Combat(b, (cue, target, amount) => { });
+            var c = b.prototype.combat;
+            var pair = StraightChannel(b, "Pair", 3);
+            pair.Rotate();
+            pair.Aim(0);
+            pair.Drop();
+            Equal(1, pair.Doubles, "simultaneous double");
+            Equal(12, pair.ClearedBlocks, "two rows of six");
+            Equal(c.itemBaseDamage + 2 * c.damagePerRow + c.doubleBonus, f.Power(pair), "double bonus");
+            var p = StraightChannel(b, "Single", 3);
+            for (int i = 1; i <= 3; i++)
+            {
+                p.Aim(0);
+                Check(p.Drop(), "clear one row");
+                Equal(i, p.Combo, "consecutive clears");
+            }
+            Equal(1, p.Multiplier, "three singles cannot produce triple");
+            Equal(3, p.ComboSteps, "one plus two");
+            int earned = c.itemBaseDamage + 3 * c.damagePerRow + 3 * c.comboBonus;
+            Equal(earned, f.Power(p), "earned combo bonus");
+            p.Drop();
+            Equal(0, p.Combo, "empty drop breaks streak");
+            Equal(3, p.BestCombo, "best persists");
+            Equal(earned, f.Power(p), "earned bonus persists");
+            var triple = StraightChannel(b, "Bar", 3);
+            triple.Aim(0);
+            triple.Drop();
+            Equal(18, triple.ClearedBlocks, "matched blocks");
+            Equal((c.itemBaseDamage + 3 * c.damagePerRow) * 3, f.Power(triple), "one exact triple");
+        }
+
+        private static void GravityIsFrameIndependent(Balance b)
+        {
+            foreach (Lesson lesson in Enum.GetValues(typeof(Lesson)))
+            {
+                var one = new PuzzleSession(b, lesson, new Random(37));
+                var many = new PuzzleSession(b, lesson, new Random(37));
+                one.Advance(15);
+                for (int i = 0; i < 1800; i++) many.Advance(1.0 / 120);
+                Equal(one.End, many.End, "same limit");
+                Equal(one.Placed, many.Placed, "same auto-lock count");
+                Equal(one.Lines, many.Lines, "same cleared rows");
+                for (int y = 0; y < b.confirmed.rows; y++)
+                    for (int x = 0; x < b.confirmed.columns; x++)
+                        Equal(one.Board[x, y], many.Board[x, y], "same board");
+            }
+        }
+
         private static void MustReject(Balance b)
         {
             try { b.Validate(); }
@@ -253,7 +415,6 @@ namespace Starlit.Tests
                 p.Aim(i % 3 * 2);
                 Check(p.Drop() && !p.Finished, "finished early");
             }
-            p.Advance(14.999);
             Check(p.Drop(), "tenth");
             Equal(EndReason.PieceLimit, p.End, "piece limit");
             p.Advance(10);
@@ -267,10 +428,12 @@ namespace Starlit.Tests
             var p = new PuzzleSession(b, Lesson.Free, new Random(1));
             p.Advance(14.999);
             Check(!p.Finished, "early timeout");
+            int before = p.Placed;
+            Check(before > 0, "gravity should act before timeout");
             p.Advance(0.001);
             Equal(EndReason.TimeLimit, p.End, "deadline");
             Check(!p.Drop(), "late drop");
-            Equal(0, p.Placed, "no implicit free-play drop");
+            Equal(before, p.Placed, "no extra placement on timeout");
         }
 
         private static void LongFrameStillUsesTheBoard(Balance b)
@@ -353,7 +516,7 @@ namespace Starlit.Tests
             c.enemyDamage = 100000;
             c.shotsPerDrop = 100000;
             var run = new GameRun(b, 1);
-            Until(run, Phase.Choice);
+            Until(run, Phase.Choice, b.confirmed.onboardingSeconds);
             Equal(1, run.Field.Health, "grace floor");
             Equal(2 * c.gaugeCapacity, run.Field.Collected, "real rescue pickups");
             run.Choose(Upgrade.Heart);
@@ -404,7 +567,7 @@ namespace Starlit.Tests
             run.Advance(10);
             Equal(shots, run.Field.Shots, "no auto attacks in puzzle");
             Equal(time, enemy.AttackIn, "no enemy attacks in puzzle");
-            Check(run.Puzzle.Placed == 1 && run.Puzzle.Lines == 1, "opening assist");
+            Check(run.Puzzle.Placed >= 2 && run.Puzzle.Lines == 1, "opening assist then gravity");
         }
 
         private static void RelicSelectionIsGated(Balance b)
@@ -419,7 +582,8 @@ namespace Starlit.Tests
                 Equal(relic, run.Equipped, "selection");
             }
             Check(!run.Equip((Relic)99), "unknown relic");
-            Until(run, Phase.Puzzle);
+            while (!run.CanUseSkill && !run.Finished) run.Advance(.05);
+            Check(run.UseSkill(), "charged skill");
             Check(!run.Equip(Relic.Thorn), "locked during puzzle");
         }
 
@@ -561,6 +725,7 @@ namespace Starlit.Tests
             while (!run.Finished && run.Elapsed < 300)
             {
                 run.Advance(.2);
+                if (run.CanUseSkill) run.UseSkill();
                 if (run.State == Phase.Puzzle) PlayPattern.CompleteBoard(run);
             }
             Equal(Phase.Victory, run.State, "normal victory");

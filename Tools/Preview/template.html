@@ -16,7 +16,7 @@ h1{font-size:26px;letter-spacing:-1px;margin:16px auto 8px}
 p{color:#c3cae1;margin:0;line-height:1.6}
 </style>
 <main>
-<canvas width="270" height="480" aria-label="별솔의 등불. 퍼즐은 판을 끌어 놓거나 방향키와 스페이스 키로 조작합니다."></canvas>
+<canvas width="270" height="480" aria-label="별솔의 등불. 정예와 보스전에서 스킬 사용을 누르거나 S키로 시작합니다. 아래 퍼즐판을 끌어 놓거나 방향키와 스페이스 키로 조작합니다."></canvas>
 <section id="boot"><img alt="" src="data:image/png;base64,ICON_DATA"><h1>별솔의 등불</h1><p>숲을 불러오는 중…</p></section>
 </main>
 <script type="module">
@@ -128,7 +128,7 @@ function attachInput(){
    if(pointerId!==evt.pointerId)return;point(evt,2);pointerId=null;
  });
  display.addEventListener('pointercancel',()=>{pointerId=null;api.Pointer(3,0,0);});
- const commands={'ArrowLeft':0,'ArrowRight':1,'ArrowUp':2,'Space':3,'Escape':4,'KeyR':5};
+ const commands={'ArrowLeft':0,'ArrowRight':1,'ArrowUp':2,'Space':3,'Escape':4,'KeyR':5,'KeyS':6};
  document.addEventListener('keydown',evt=>{
     if(!(evt.code in commands)||evt.repeat)return;
     evt.preventDefault();soundInit();api.Action(commands[evt.code]);

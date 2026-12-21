@@ -3,7 +3,7 @@ using Starlit.Core;
 
 namespace Starlit.View
 {
-    public enum Command { Left, Right, Rotate, Drop, Pause, Restart }
+    public enum Command { Left, Right, Rotate, Drop, Pause, Restart, Skill }
 
     // Touch, mouse and keyboard use the same actions and the same hit boxes as rendering.
     public sealed class Controls
@@ -77,7 +77,13 @@ namespace Starlit.View
                 Click?.Invoke();
                 return;
             }
-            if (Paused || Run.State != Phase.Puzzle) return;
+            if (Paused) return;
+            if (command == Command.Skill)
+            {
+                if (Run.UseSkill()) { Preview = -1; Cancel(); }
+                return;
+            }
+            if (Run.State != Phase.Puzzle) return;
             var p = Run.Puzzle;
             if (command == Command.Drop)
             {
@@ -123,6 +129,7 @@ namespace Starlit.View
                     break;
                 case Phase.Field:
                 case Phase.Ready:
+                    if (l.Skill.Contains(x, y)) { Act(Command.Skill); return; }
                     for (int i = 0; i < Run.Settings.confirmed.itemCount; i++)
                     {
                         if (!l.Item(i).Contains(x, y)) continue;
@@ -134,6 +141,7 @@ namespace Starlit.View
                         Click?.Invoke();
                         return;
                     }
+                    if (Run.State != Phase.Field) return;
                     for (int i = Run.Field.Drops.Count - 1; i >= 0; i--)
                     {
                         l.DropPoint(Run.Field.Drops[i], Run.Settings.prototype.combat.pickupSeconds,
@@ -162,7 +170,7 @@ namespace Starlit.View
         public void Move(int x)
         {
             if (ValidDrag)
-                dragging.Aim((x - Layout.Grid.X) / Layout.Cell - (dragging.Current.Width - 1) / 2);
+                dragging.Aim((x - Layout.Grid.X) / Layout.CellWidth - (dragging.Current.Width - 1) / 2);
         }
 
         public void Up(int x, int y)
